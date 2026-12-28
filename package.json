@@ -1,0 +1,13 @@
+{
+  "name": "qiankun-react-vue-demo",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev": "concurrently -k -n main-app,micro-vue -c cyan,green \"pnpm --filter main-app dev\" \"pnpm --filter micro-vue dev\"",
+    "build": "pnpm --filter main-app build && pnpm --filter micro-vue build",
+    "preview": "concurrently -k -n main-app,micro-vue -c cyan,green \"pnpm --filter main-app preview\" \"pnpm --filter micro-vue preview\""
+  },
+  "devDependencies": {
+    "concurrently": "10.1.0"
+  }
+}
