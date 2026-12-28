@@ -37,3 +37,8 @@ micro-vue/vite.config.ts     @qiankunjs/bundler-plugin/vite
 - 主应用入口默认为 `//localhost:7101/`，可以用环境变量 `VITE_MICRO_VUE_ENTRY` 覆盖后重新构建。
 - 子应用入口文件末尾通过 `window.__POWERED_BY_QIANKUN__` 判断是否独立运行。
 - 交给 `loadMicroApp` 的容器只由 qiankun 管理，React 不要在里面渲染其他节点，否则子应用挂载后可能触发 DOM 删除冲突。
+
+## 知识库
+
+- Obsidian 知识库：用 Obsidian 打开 `obsidian-vault` 文件夹，从 `00-开始这里.md` 开始。
+- 文字版技术方案：`TECHNICAL_PLAN.md`。

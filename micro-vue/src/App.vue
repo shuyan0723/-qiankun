@@ -43,7 +43,7 @@ const button = css({
       data-testid="vue-inc"
       @click="count += 1"
     >
-      点我 +1：{{ count }}
+       +1：{{ count }}
     </button>
   </section>
 </template>

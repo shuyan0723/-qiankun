@@ -6,3 +6,9 @@ dist/
 .DS_Store
 Thumbs.db
 coverage/
+
+# Obsidian 的窗口布局是本地状态，不需要提交
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+**/.obsidian/cache
+.trash/
