@@ -12,3 +12,8 @@ coverage/
 **/.obsidian/workspace-mobile.json
 **/.obsidian/cache
 .trash/
+
+# Python / FastAPI
+backend/.venv/
+**/__pycache__/
+*.py[cod]

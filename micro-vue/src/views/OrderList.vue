@@ -1,8 +1,32 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue';
 import { css } from '@emotion/css';
 import { RouterLink } from 'vue-router';
-import { orders } from '../mock/orders';
+import { fetchOrders, type Order } from '../api/orders';
 import OrderStatusBadge from '../components/OrderStatusBadge.vue';
+import RequestState from '../components/RequestState.vue';
+
+const orders = ref<Order[]>([]);
+const loading = ref(true);
+const errorMessage = ref<string | null>(null);
+
+async function loadOrders() {
+  loading.value = true;
+  errorMessage.value = null;
+
+  try {
+    orders.value = await fetchOrders();
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : '加载订单失败';
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadOrders();
+});
 
 const ui = {
   summary: css({
@@ -67,45 +91,56 @@ const ui = {
 
 <template>
   <section data-testid="order-list">
-    <p :class="ui.summary">共 {{ orders.length }} 笔订单 · 当前使用 mock 数据</p>
+    <RequestState
+      :loading="loading"
+      :error="errorMessage"
+      loading-text="正在加载订单…"
+      @retry="loadOrders"
+    />
 
-    <div :class="ui.tableWrap">
-      <table :class="ui.table">
-        <thead>
-          <tr>
-            <th>订单号</th>
-            <th>客户</th>
-            <th>商品</th>
-            <th>金额</th>
-            <th>状态</th>
-            <th>创建时间</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="order in orders" :key="order.id">
-            <td>
-              <strong>{{ order.id }}</strong>
-            </td>
-            <td>{{ order.customer }}</td>
-            <td>{{ order.product }}</td>
-            <td>¥{{ order.amount.toFixed(2) }}</td>
-            <td>
-              <OrderStatusBadge :status="order.status" />
-            </td>
-            <td>{{ order.createdAt }}</td>
-            <td>
-              <RouterLink
-                :to="{ name: 'order-detail', params: { id: order.id } }"
-                :class="ui.link"
-                :data-testid="`order-link-${order.id}`"
-              >
-                详情 →
-              </RouterLink>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-if="!loading && !errorMessage">
+      <p :class="ui.summary">
+        共 {{ orders.length }} 笔订单 · 数据来自 FastAPI
+      </p>
+
+      <div :class="ui.tableWrap">
+        <table :class="ui.table">
+          <thead>
+            <tr>
+              <th>订单号</th>
+              <th>客户</th>
+              <th>商品</th>
+              <th>金额</th>
+              <th>状态</th>
+              <th>创建时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="order in orders" :key="order.id">
+              <td>
+                <strong>{{ order.id }}</strong>
+              </td>
+              <td>{{ order.customer }}</td>
+              <td>{{ order.product }}</td>
+              <td>¥{{ order.amount.toFixed(2) }}</td>
+              <td>
+                <OrderStatusBadge :status="order.status" />
+              </td>
+              <td>{{ order.createdAt }}</td>
+              <td>
+                <RouterLink
+                  :to="{ name: 'order-detail', params: { id: order.id } }"
+                  :class="ui.link"
+                  :data-testid="`order-link-${order.id}`"
+                >
+                  详情 →
+                </RouterLink>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
   </section>
 </template>

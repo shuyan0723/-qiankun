@@ -3,7 +3,8 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
-    "dev": "concurrently -k -n main-app,micro-vue -c cyan,green \"pnpm --filter main-app dev\" \"pnpm --filter micro-vue dev\"",
+    "dev": "concurrently -k -n main-app,micro-vue,api -c cyan,green,yellow \"pnpm --filter main-app dev\" \"pnpm --filter micro-vue dev\" \"node scripts/dev-api.mjs\"",
+    "dev:api": "node scripts/dev-api.mjs",
     "build": "pnpm --filter main-app build && pnpm --filter micro-vue build",
     "preview": "concurrently -k -n main-app,micro-vue -c cyan,green \"pnpm --filter main-app preview\" \"pnpm --filter micro-vue preview\""
   },

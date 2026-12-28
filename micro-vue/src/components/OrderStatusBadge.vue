@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { css } from '@emotion/css';
-import type { OrderStatus } from '../mock/orders';
+import type { OrderStatus } from '../api/orders';
 
 const props = defineProps<{
   status: OrderStatus;

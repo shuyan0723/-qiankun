@@ -1,12 +1,48 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { ref, watch } from 'vue';
 import { css } from '@emotion/css';
 import { RouterLink, useRoute } from 'vue-router';
-import { getOrderById } from '../mock/orders';
+import {
+  ApiError,
+  fetchOrderById,
+  type Order,
+} from '../api/orders';
 import OrderStatusBadge from '../components/OrderStatusBadge.vue';
+import RequestState from '../components/RequestState.vue';
 
 const route = useRoute();
-const order = computed(() => getOrderById(String(route.params.id)));
+const order = ref<Order | null>(null);
+const loading = ref(true);
+const errorMessage = ref<string | null>(null);
+const notFound = ref(false);
+
+async function loadOrder() {
+  loading.value = true;
+  errorMessage.value = null;
+  notFound.value = false;
+  order.value = null;
+
+  try {
+    order.value = await fetchOrderById(String(route.params.id));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      notFound.value = true;
+    } else {
+      errorMessage.value =
+        error instanceof Error ? error.message : '加载订单详情失败';
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+
+watch(
+  () => String(route.params.id),
+  () => {
+    void loadOrder();
+  },
+  { immediate: true },
+);
 
 const ui = {
   back: css({
@@ -84,40 +120,49 @@ const ui = {
       ← 返回订单列表
     </RouterLink>
 
-    <div v-if="order" :class="ui.card">
-      <div :class="ui.head">
-        <div>
-          <span :class="ui.label">订单详情</span>
-          <h3 :class="ui.title">{{ order.id }}</h3>
-        </div>
-        <OrderStatusBadge :status="order.status" />
+    <RequestState
+      :loading="loading"
+      :error="errorMessage"
+      loading-text="正在加载订单详情…"
+      @retry="loadOrder"
+    />
+
+    <template v-if="!loading && !errorMessage">
+      <div v-if="notFound" :class="ui.card" data-testid="order-not-found">
+        <h3 :class="ui.title">订单不存在</h3>
+        <p :class="ui.missing">
+          没有找到编号为 {{ route.params.id }} 的订单，请返回列表重新选择。
+        </p>
       </div>
 
-      <dl :class="ui.meta">
-        <div>
-          <dt>客户</dt>
-          <dd>{{ order.customer }}</dd>
+      <div v-else-if="order" :class="ui.card">
+        <div :class="ui.head">
+          <div>
+            <span :class="ui.label">订单详情</span>
+            <h3 :class="ui.title">{{ order.id }}</h3>
+          </div>
+          <OrderStatusBadge :status="order.status" />
         </div>
-        <div>
-          <dt>商品</dt>
-          <dd>{{ order.product }}</dd>
-        </div>
-        <div>
-          <dt>金额</dt>
-          <dd>¥{{ order.amount.toFixed(2) }}</dd>
-        </div>
-        <div>
-          <dt>创建时间</dt>
-          <dd>{{ order.createdAt }}</dd>
-        </div>
-      </dl>
-    </div>
 
-    <div v-else :class="ui.card" data-testid="order-not-found">
-      <h3 :class="ui.title">订单不存在</h3>
-      <p :class="ui.missing">
-        没有找到编号为 {{ route.params.id }} 的订单，请返回列表重新选择。
-      </p>
-    </div>
+        <dl :class="ui.meta">
+          <div>
+            <dt>客户</dt>
+            <dd>{{ order.customer }}</dd>
+          </div>
+          <div>
+            <dt>商品</dt>
+            <dd>{{ order.product }}</dd>
+          </div>
+          <div>
+            <dt>金额</dt>
+            <dd>¥{{ order.amount.toFixed(2) }}</dd>
+          </div>
+          <div>
+            <dt>创建时间</dt>
+            <dd>{{ order.createdAt }}</dd>
+          </div>
+        </dl>
+      </div>
+    </template>
   </section>
 </template>

@@ -104,10 +104,10 @@ function HomePage() {
       </div>
       <div className={progress}>
         <p>
-          <strong>当前进度：</strong>Vue Router 订单列表 / 详情（mock 数据）已接入
+          <strong>当前进度：</strong>FastAPI 订单接口已接入，前端改为真实请求
         </p>
         <p>
-          <strong>下一步：</strong>接订单接口（FastAPI），替换 mock 数据
+          <strong>下一步：</strong>加 bridge 通信（用户、通知、update）
         </p>
       </div>
     </section>
