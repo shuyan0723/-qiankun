@@ -45,6 +45,7 @@ micro-vue/src/main.ts             bootstrap / mount / unmount
 micro-vue/src/router/index.ts     Vue Router（base 按运行环境切换）
 micro-vue/src/views/OrderList.vue 订单列表
 micro-vue/src/views/OrderDetail.vue 订单详情
+micro-vue/src/components/OrderStatusBadge.vue  列表与详情共用的订单状态徽章
 micro-vue/src/mock/orders.ts      订单 mock 数据
 micro-vue/src/App.vue             Vue 子应用外壳 + 计数器 + 样式
 micro-vue/vite.config.ts          @qiankunjs/bundler-plugin/vite

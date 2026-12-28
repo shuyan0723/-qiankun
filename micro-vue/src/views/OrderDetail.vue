@@ -2,28 +2,11 @@
 import { computed } from 'vue';
 import { css } from '@emotion/css';
 import { RouterLink, useRoute } from 'vue-router';
-import {
-  getOrderById,
-  type OrderStatus,
-} from '../mock/orders';
+import { getOrderById } from '../mock/orders';
+import OrderStatusBadge from '../components/OrderStatusBadge.vue';
 
 const route = useRoute();
 const order = computed(() => getOrderById(String(route.params.id)));
-
-const statusStyles: Record<OrderStatus, string> = {
-  待发货: css({
-    color: '#b45309',
-    background: '#fff4e5',
-  }),
-  已完成: css({
-    color: '#087f5b',
-    background: '#e3f6ee',
-  }),
-  已取消: css({
-    color: '#b42318',
-    background: '#fdecea',
-  }),
-};
 
 const ui = {
   back: css({
@@ -61,14 +44,6 @@ const ui = {
     color: '#10231b',
     fontSize: 22,
     fontWeight: 800,
-  }),
-  status: css({
-    display: 'inline-flex',
-    padding: '3px 8px',
-    borderRadius: 999,
-    fontSize: 11,
-    fontWeight: 600,
-    whiteSpace: 'nowrap',
   }),
   meta: css({
     display: 'grid',
@@ -115,9 +90,7 @@ const ui = {
           <span :class="ui.label">订单详情</span>
           <h3 :class="ui.title">{{ order.id }}</h3>
         </div>
-        <span :class="[ui.status, statusStyles[order.status]]">
-          {{ order.status }}
-        </span>
+        <OrderStatusBadge :status="order.status" />
       </div>
 
       <dl :class="ui.meta">
