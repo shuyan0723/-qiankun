@@ -1,14 +1,16 @@
 # qiankun 逐步迭代 demo：React 主应用 + Vue 3 子应用
 
-这个仓库按“小步迭代”的方式搭建微前端，目前完成到第一步：**主应用路由壳**。
+这个仓库按“小步迭代”的方式搭建微前端，目前完成到第二步：**Vue 子应用的订单列表 / 详情页**。
 
 当前已有：
 
 1. React 主应用接入 React Router，提供首页和「订单管理」菜单；
 2. 进入 `/orders` 时，用 `loadMicroApp` 加载 Vue 3 子应用；离开时卸载；
-3. Vue 子应用导出 `bootstrap`、`mount`、`unmount`，并带一个本地计数器；
-4. 两边样式都用 Emotion CSS-in-JS 写，没有 `.css` 文件；
-5. JS 沙箱开启，`styleIsolation: false`。
+3. Vue 子应用接入 Vue Router，提供订单列表和订单详情，目前用 mock 数据；
+4. 子应用独立运行时 base 是 `/`，被主应用加载时 base 是 `/orders`；
+5. Vue 子应用导出 `bootstrap`、`mount`、`unmount`，并带一个本地计数器；
+6. 两边样式都用 Emotion CSS-in-JS 写，没有 `.css` 文件；
+7. JS 沙箱开启，`styleIsolation: false`。
 
 ## 运行
 
@@ -26,9 +28,11 @@ pnpm dev
 
 - 打开 `/` 是首页；
 - 点击左侧「订单管理」或首页按钮进入 `/orders`，Vue 子应用会自动挂载；
+- 点击表格里的「详情 →」进入 `/orders/detail/ORD-1001`，可以刷新深链接；
+- 子应用内部可返回订单列表；
 - 回到首页，Vue 子应用卸载；
 - 直接刷新 `/orders` 也能正常加载；
-- 点子应用里的「点我 +1」可以增加它自己的 Vue 计数。
+- 点子应用里的「Vue +1」可以增加它自己的 Vue 计数。
 
 ## 当前目录
 
@@ -38,7 +42,11 @@ main-app/src/App.tsx              侧边栏、顶部栏、路由
 main-app/src/pages/HomePage.tsx   首页
 main-app/src/micro/MicroAppHost.tsx  /orders 路由下加载 Vue 子应用
 micro-vue/src/main.ts             bootstrap / mount / unmount
-micro-vue/src/App.vue             Vue 子应用界面 + 计数器 + 样式
+micro-vue/src/router/index.ts     Vue Router（base 按运行环境切换）
+micro-vue/src/views/OrderList.vue 订单列表
+micro-vue/src/views/OrderDetail.vue 订单详情
+micro-vue/src/mock/orders.ts      订单 mock 数据
+micro-vue/src/App.vue             Vue 子应用外壳 + 计数器 + 样式
 micro-vue/vite.config.ts          @qiankunjs/bundler-plugin/vite
 ```
 
@@ -52,7 +60,7 @@ micro-vue/vite.config.ts          @qiankunjs/bundler-plugin/vite
 
 ## 下一步
 
-Vue Router 订单列表 / 订单详情，先用 mock 数据，不接后端；之后再加 FastAPI 和 bridge 通信。
+接订单接口（FastAPI），把 mock 数据替换成真实请求；然后再加 bridge 通信。
 
 ## 知识库
 

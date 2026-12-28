@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@emotion/css": "11.13.5",
-    "vue": "3.5.48"
+    "vue": "3.5.48",
+    "vue-router": "4.6.5"
   },
   "devDependencies": {
     "@qiankunjs/bundler-plugin": "1.0.1",

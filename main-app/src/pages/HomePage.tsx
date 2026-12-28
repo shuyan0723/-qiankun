@@ -104,10 +104,10 @@ function HomePage() {
       </div>
       <div className={progress}>
         <p>
-          <strong>当前进度：</strong>主应用路由壳（React Router + 侧边栏 + /orders 路由）
+          <strong>当前进度：</strong>Vue Router 订单列表 / 详情（mock 数据）已接入
         </p>
         <p>
-          <strong>下一步：</strong>Vue Router 订单列表 / 详情（先用 mock 数据）
+          <strong>下一步：</strong>接订单接口（FastAPI），替换 mock 数据
         </p>
       </div>
     </section>

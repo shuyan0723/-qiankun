@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import type { App as VueApp } from 'vue';
 import { injectGlobal } from '@emotion/css';
 import App from './App.vue';
+import { createAppRouter } from './router';
 
 let app: VueApp<Element> | undefined;
 
@@ -12,6 +13,7 @@ function render(scope: ParentNode) {
   }
 
   app = createApp(App);
+  app.use(createAppRouter());
   app.mount(mountNode);
 }
 
