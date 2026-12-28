@@ -1,152 +1,225 @@
-import { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { loadMicroApp, type MicroApp } from 'qiankun';
+import {
+  Navigate,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
+import HomePage from './pages/HomePage';
+import MicroAppHost from './micro/MicroAppHost';
 
-const ENTRY = import.meta.env.VITE_MICRO_VUE_ENTRY ?? '//localhost:7101/';
-
-const page = css({
-  maxWidth: 800,
-  margin: '0 auto',
-  padding: '48px 24px',
+const shell = css({
+  display: 'grid',
+  gridTemplateColumns: '220px minmax(0, 1fr)',
+  minHeight: '100vh',
+  background: '#f4f5fb',
   color: '#1f2937',
   fontFamily:
     "'Inter', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
+
+  '@media (max-width: 760px)': {
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gridTemplateRows: 'auto minmax(0, 1fr)',
+  },
 });
 
-const header = css({
+const sidebar = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 28,
+  padding: '26px 16px',
+  background: '#111827',
+  color: '#f9fafb',
+
+  '@media (max-width: 760px)': {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: '12px 16px',
+  },
+});
+
+const brand = css({
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'space-between',
-  flexWrap: 'wrap',
-  gap: 16,
-  marginBottom: 24,
+  gap: 10,
 });
 
-const title = css({
-  margin: 0,
-  color: '#111827',
-  fontSize: 'clamp(26px, 4vw, 38px)',
+const brandMark = css({
+  width: 34,
+  height: 34,
+  flex: '0 0 34px',
+  display: 'grid',
+  placeItems: 'center',
+  borderRadius: 10,
+  background: 'linear-gradient(135deg, #818cf8, #22d3ee)',
+  color: '#0b1020',
+  fontSize: 17,
   fontWeight: 800,
-  letterSpacing: '-0.02em',
 });
 
-const button = css({
-  padding: '9px 14px',
-  border: 'none',
+const brandText = css({
+  display: 'flex',
+  flexDirection: 'column',
+  lineHeight: 1.25,
+
+  strong: {
+    fontSize: 14,
+    fontWeight: 700,
+  },
+
+  span: {
+    marginTop: 2,
+    color: '#9ca3af',
+    fontSize: 10.5,
+  },
+
+  '@media (max-width: 760px)': {
+    span: {
+      display: 'none',
+    },
+  },
+});
+
+const nav = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+
+  '@media (max-width: 760px)': {
+    flexDirection: 'row',
+    gap: 4,
+  },
+});
+
+const navLink = css({
+  padding: '10px 12px',
   borderRadius: 9,
-  background: '#4f46e5',
-  color: '#ffffff',
+  color: '#9ca3af',
   fontSize: 13,
   fontWeight: 600,
+  transition:
+    'background-color 0.15s ease, color 0.15s ease',
 
-  '&:hover:not(:disabled)': {
-    filter: 'brightness(1.06)',
+  '&:hover': {
+    color: '#f9fafb',
+    background: 'rgba(255, 255, 255, 0.06)',
   },
 
-  '&:disabled': {
-    opacity: 0.6,
-    cursor: 'wait',
+  '@media (max-width: 760px)': {
+    padding: '7px 10px',
   },
 });
 
-const slot = css({
-  minHeight: 240,
-  padding: 24,
-  border: '1px solid #e4e7f0',
-  borderRadius: 16,
+const navLinkActive = css({
+  color: '#ffffff',
+  background: '#4f46e5',
+
+  '&:hover': {
+    color: '#ffffff',
+    background: '#4f46e5',
+  },
+});
+
+const sideNote = css({
+  marginTop: 'auto',
+  color: '#6b7280',
+  fontSize: 11,
+
+  '@media (max-width: 760px)': {
+    display: 'none',
+  },
+});
+
+const workspace = css({
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+});
+
+const topbar = css({
+  height: 60,
+  display: 'flex',
+  alignItems: 'center',
+  padding: '0 24px',
+  borderBottom: '1px solid #e5e7eb',
   background: '#ffffff',
+  color: '#111827',
+  fontSize: 15,
+  fontWeight: 700,
+
+  '@media (max-width: 760px)': {
+    padding: '0 16px',
+  },
 });
 
-function App() {
-  const slotRef = useRef<HTMLDivElement>(null);
-  const microAppRef = useRef<MicroApp | null>(null);
-  const [mounted, setMounted] = useState(false);
-  const [busy, setBusy] = useState(true);
+const content = css({
+  flex: 1,
+  padding: 24,
 
-  useEffect(() => {
-    const container = slotRef.current;
-    if (!container) {
-      return;
-    }
+  '@media (max-width: 760px)': {
+    padding: 16,
+  },
+});
 
-    let cancelled = false;
+const navClassName = ({ isActive }: { isActive: boolean }) =>
+  isActive ? `${navLink} ${navLinkActive}` : navLink;
 
-    const instance = loadMicroApp(
-      {
-        name: 'micro-vue',
-        entry: ENTRY,
-        container,
-      },
-      // JS 沙箱保持开启；样式隔离不交给 qiankun，改用 Emotion CSS-in-JS
-      { sandbox: { styleIsolation: false } },
-    );
-
-    microAppRef.current = instance;
-
-    instance.mountPromise
-      .then(() => {
-        if (!cancelled) {
-          setMounted(true);
-          setBusy(false);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          console.error('[main-app] Vue 子应用加载失败:', error);
-          setBusy(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      microAppRef.current = null;
-      void instance.unmount().catch((error: unknown) => {
-        console.warn('[main-app] Vue 子应用卸载失败:', error);
-      });
-    };
-  }, []);
-
-  const handleToggle = async () => {
-    const instance = microAppRef.current;
-    if (!instance || busy) {
-      return;
-    }
-
-    setBusy(true);
-
-    try {
-      if (mounted) {
-        await instance.unmount();
-        setMounted(false);
-      } else {
-        await instance.mount();
-        setMounted(true);
-      }
-    } catch (error) {
-      console.error('[main-app] 切换子应用状态失败:', error);
-    } finally {
-      setBusy(false);
-    }
-  };
+function Shell() {
+  const { pathname } = useLocation();
+  const pageTitle = pathname.startsWith('/orders') ? '订单管理' : '首页';
 
   return (
-    <main className={page}>
-      <header className={header}>
-        <h1 className={title}>React 主应用</h1>
-        <button
-          type="button"
-          className={button}
-          data-testid="toggle"
-          disabled={busy}
-          onClick={() => void handleToggle()}
-        >
-          {busy ? '加载中…' : mounted ? '卸载 Vue 子应用' : '加载 Vue 子应用'}
-        </button>
-      </header>
+    <div className={shell}>
+      <aside className={sidebar}>
+        <div className={brand}>
+          <span className={brandMark} aria-hidden="true">
+            Q
+          </span>
+          <span className={brandText}>
+            <strong>Qiankun Lab</strong>
+            <span>React 主应用</span>
+          </span>
+        </div>
 
-      {/* 这个容器只交给 qiankun 使用，React 不要在里面渲染其他子节点 */}
-      <div ref={slotRef} className={slot} data-testid="micro-slot" />
-    </main>
+        <nav className={nav} aria-label="主导航">
+          <NavLink to="/" end className={navClassName} data-testid="nav-home">
+            首页
+          </NavLink>
+          <NavLink
+            to="/orders"
+            className={navClassName}
+            data-testid="nav-orders"
+          >
+            订单管理
+          </NavLink>
+        </nav>
+
+        <span className={sideNote}>qiankun 3.1.0</span>
+      </aside>
+
+      <div className={workspace}>
+        <header className={topbar}>{pageTitle}</header>
+        <main className={content}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<HomePage />} />
+        <Route path="orders/*" element={<MicroAppHost />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
   );
 }
 

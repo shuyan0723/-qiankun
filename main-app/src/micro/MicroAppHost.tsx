@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react';
+import { css } from '@emotion/css';
+import { loadMicroApp } from 'qiankun';
+
+const ENTRY = import.meta.env.VITE_MICRO_VUE_ENTRY ?? '//localhost:7101/';
+
+const page = css({
+  maxWidth: 960,
+  margin: '0 auto',
+});
+
+const notice = css({
+  margin: '0 0 12px',
+  color: '#6b7280',
+  fontSize: 12.5,
+});
+
+const errorNotice = css({
+  margin: '0 0 12px',
+  padding: '9px 11px',
+  borderRadius: 9,
+  background: '#fef3f2',
+  color: '#b42318',
+  fontSize: 12.5,
+  lineHeight: 1.7,
+  overflowWrap: 'anywhere',
+});
+
+const frame = css({
+  minHeight: 220,
+  padding: 16,
+  overflow: 'hidden',
+  border: '1px solid #e4e7f0',
+  borderRadius: 18,
+  background: '#ffffff',
+  boxShadow: '0 18px 42px -28px rgba(17, 24, 39, 0.3)',
+});
+
+const slot = css({
+  minHeight: 188,
+});
+
+type Status = 'loading' | 'mounted' | 'error';
+
+function getErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function MicroAppHost() {
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<Status>('loading');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const container = slotRef.current;
+    if (!container) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const instance = loadMicroApp(
+      {
+        name: 'micro-vue',
+        entry: ENTRY,
+        container,
+      },
+      {
+        sandbox: { styleIsolation: false },
+        loadTimeout: 15_000,
+      },
+    );
+
+    instance.mountPromise
+      .then(() => {
+        if (!cancelled) {
+          setStatus('mounted');
+        }
+      })
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        console.error('[main-app] Vue 子应用加载失败:', error);
+        setStatus('error');
+        setErrorMessage(getErrorMessage(error));
+      });
+
+    return () => {
+      cancelled = true;
+      void instance.unmount().catch((error: unknown) => {
+        console.warn('[main-app] Vue 子应用卸载失败:', error);
+      });
+    };
+  }, []);
+
+  return (
+    <section className={page} data-testid="micro-app-page">
+      {status === 'loading' && (
+        <p className={notice} data-testid="micro-status">
+          正在加载 Vue 子应用…
+        </p>
+      )}
+      {status === 'error' && (
+        <p className={errorNotice} data-testid="micro-status">
+          加载失败：{errorMessage}
+        </p>
+      )}
+      <div className={frame}>
+        {/* 容器只交给 qiankun 使用，React 不在里面渲染其他节点 */}
+        <div ref={slotRef} className={slot} data-testid="micro-slot" />
+      </div>
+    </section>
+  );
+}
+
+export default MicroAppHost;
