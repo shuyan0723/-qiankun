@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import { css } from '@emotion/css';
-import { hostState, navigateHost, notifyHost } from './bridge';
+import { hostState, notifyHost } from './bridge';
 
 const count = ref(0);
 
@@ -169,15 +169,6 @@ function notify() {
           @click="notify"
         >
           通知主应用
-        </button>
-        <button
-          type="button"
-          :class="dark ? [actionButton, actionButtonDark] : actionButton"
-          :disabled="!hostState.connected"
-          data-testid="vue-home"
-          @click="navigateHost('/')"
-        >
-          回主应用首页
         </button>
         <button
           type="button"

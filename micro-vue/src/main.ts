@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import type { App as VueApp } from 'vue';
-import { injectGlobal } from '@emotion/css';
+import { injectGlobal, sheet } from '@emotion/css';
 import App from './App.vue';
 import { createAppRouter } from './router';
 import {
@@ -12,6 +12,10 @@ import {
 let app: VueApp<Element> | undefined;
 
 function render(scope: ParentNode) {
+  // qiankun 每次重新挂载都会换一个容器 head，Emotion 的样式容器要跟着指过去，
+  // 否则重新挂载后才首次挂载的组件样式会写进已经被移除的旧 head。
+  sheet.container = document.head;
+
   const mountNode = scope.querySelector('#app');
   if (!mountNode) {
     throw new Error('[micro-vue] #app not found');
