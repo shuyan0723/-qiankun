@@ -24,12 +24,25 @@ export type HostProps = {
   user?: User | null;
 };
 
+const THEME_COOKIE_KEY = 'qiankun-theme';
+
+function readStoredTheme(): Theme {
+  try {
+    const match = document.cookie.match(
+      new RegExp(`(?:^|; )${THEME_COOKIE_KEY}=(dark|light)`),
+    );
+    return match?.[1] === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 export const hostState = reactive<{
   theme: Theme;
   user: User | null;
   connected: boolean;
 }>({
-  theme: 'light',
+  theme: readStoredTheme(),
   user: null,
   connected: false,
 });
@@ -59,4 +72,22 @@ export function notifyHost(
   }
   bridge.notify(message, type);
   return true;
+}
+
+// 独立运行时没有主应用推送；localhost 不同端口共用 cookie，切回标签页时同步主题。
+export function watchThemeCookie() {
+  const sync = () => {
+    hostState.theme = readStoredTheme();
+  };
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+      sync();
+    }
+  };
+  window.addEventListener('focus', sync);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  return () => {
+    window.removeEventListener('focus', sync);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
 }

@@ -1,11 +1,13 @@
-import { createApp } from 'vue';
+import { createApp, watch } from 'vue';
 import type { App as VueApp } from 'vue';
 import { injectGlobal, sheet } from '@emotion/css';
 import App from './App.vue';
 import { createAppRouter } from './router';
 import {
   applyHostProps,
+  hostState,
   resetHostProps,
+  watchThemeCookie,
   type HostProps,
 } from './bridge';
 
@@ -72,5 +74,14 @@ if (!window.__POWERED_BY_QIANKUN__) {
     }
   `;
 
+  watchThemeCookie();
   render(document);
+  watch(
+    () => hostState.theme,
+    (theme) => {
+      document.body.style.background =
+        theme === 'dark' ? '#0b1511' : '#edf4f1';
+    },
+    { immediate: true },
+  );
 }

@@ -1,10 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { RouterView } from 'vue-router';
 import { css } from '@emotion/css';
 import { hostState, notifyHost } from './bridge';
+import {
+  counterState,
+  incrementCount,
+  watchCountCookie,
+} from './counter';
 
-const count = ref(0);
+let stopCountWatch: (() => void) | undefined;
+
+onMounted(() => {
+  stopCountWatch = watchCountCookie();
+});
+
+onBeforeUnmount(() => {
+  stopCountWatch?.();
+});
 
 const dark = computed(() => hostState.theme === 'dark');
 const userLabel = computed(() =>
@@ -174,9 +187,9 @@ function notify() {
           type="button"
           :class="dark ? [counter, counterDark] : counter"
           data-testid="vue-inc"
-          @click="count += 1"
+          @click="incrementCount"
         >
-          Vue +1：{{ count }}
+          Vue +1：{{ counterState.count }}
         </button>
       </div>
     </header>

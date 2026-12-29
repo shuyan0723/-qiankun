@@ -21,6 +21,27 @@ export type AppState = {
   notices: Notice[];
 };
 
+const THEME_COOKIE_KEY = 'qiankun-theme';
+
+function readStoredTheme(): Theme {
+  try {
+    const match = document.cookie.match(
+      new RegExp(`(?:^|; )${THEME_COOKIE_KEY}=(dark|light)`),
+    );
+    return match?.[1] === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function storeTheme(theme: Theme) {
+  try {
+    document.cookie = `${THEME_COOKIE_KEY}=${theme}; path=/; SameSite=Lax`;
+  } catch {
+    // 浏览器禁用 cookie 时只保留内存主题
+  }
+}
+
 // 主应用 store 是唯一数据源：bridge 只读取当前值，子应用不保留副本。
 const initialState: AppState = {
   user: {
@@ -28,7 +49,7 @@ const initialState: AppState = {
     name: '王小明',
     roles: ['管理员', '运营'],
   },
-  theme: 'light',
+  theme: readStoredTheme(),
   notices: [],
 };
 
@@ -60,7 +81,9 @@ export function useAppState() {
 }
 
 export function toggleTheme() {
-  setState({ theme: state.theme === 'light' ? 'dark' : 'light' });
+  const theme = state.theme === 'light' ? 'dark' : 'light';
+  storeTheme(theme);
+  setState({ theme });
 }
 
 let nextNoticeId = 0;
