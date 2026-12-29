@@ -1,7 +1,13 @@
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { injectGlobal } from '@emotion/css';
+import { addErrorHandler } from 'qiankun';
 import App from './App';
+
+// 兜底记录子应用加载、挂载、卸载过程中的错误。
+addErrorHandler((error: unknown) => {
+  console.error('[qiankun] 子应用错误:', error);
+});
 
 injectGlobal`
   * {
