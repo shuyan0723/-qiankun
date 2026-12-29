@@ -49,6 +49,37 @@ importers:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)
 
+  micro-customers:
+    dependencies:
+      '@emotion/css':
+        specifier: 11.13.5
+        version: 11.13.5
+      vue:
+        specifier: 3.5.48
+        version: 3.5.48(typescript@5.9.3)
+      vue-router:
+        specifier: 4.6.5
+        version: 4.6.5(vue@3.5.48(typescript@5.9.3))
+    devDependencies:
+      '@qiankunjs/bundler-plugin':
+        specifier: 1.0.1
+        version: 1.0.1(vite@8.4.6(@types/node@26.6.12))
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      '@vitejs/plugin-vue':
+        specifier: 6.1.2
+        version: 6.1.2(vite@8.4.6(@types/node@26.6.12))(vue@3.5.48(typescript@5.9.3))
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vite:
+        specifier: 8.4.6
+        version: 8.4.6(@types/node@26.6.12)
+      vue-tsc:
+        specifier: 3.3.7
+        version: 3.3.7(typescript@5.9.3)
+
   micro-vue:
     dependencies:
       '@emotion/css':

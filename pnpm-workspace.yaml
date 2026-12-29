@@ -1,6 +1,7 @@
 packages:
   - main-app
   - micro-vue
+  - micro-customers
 
 onlyBuiltDependencies:
   - esbuild

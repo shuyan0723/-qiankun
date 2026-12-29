@@ -270,9 +270,11 @@ function Shell() {
   const { user, theme, notices } = useAppState();
   const pageTitle = pathname.startsWith('/orders')
     ? '订单管理'
-    : pathname.startsWith('/database')
-      ? '数据库'
-      : '首页';
+    : pathname.startsWith('/customers')
+      ? '客户管理'
+      : pathname.startsWith('/database')
+        ? '数据库'
+        : '首页';
   const dark = theme === 'dark';
 
   return (
@@ -298,6 +300,13 @@ function Shell() {
             data-testid="nav-orders"
           >
             订单管理
+          </NavLink>
+          <NavLink
+            to="/customers"
+            className={navClassName}
+            data-testid="nav-customers"
+          >
+            客户管理
           </NavLink>
           <NavLink
             to="/database"
@@ -367,7 +376,11 @@ function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<HomePage />} />
-        <Route path="orders/*" element={<MicroAppHost />} />
+        <Route path="orders/*" element={<MicroAppHost appKey="orders" />} />
+        <Route
+          path="customers/*"
+          element={<MicroAppHost appKey="customers" />}
+        />
         <Route path="database" element={<DatabasePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

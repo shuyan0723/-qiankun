@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { loadMicroApp } from 'qiankun';
 import { createBridge } from './bridge';
+import { microApps, type MicroAppKey } from './appRegistry';
 import { getAppState, useAppState } from '../stores/appStore';
-
-const ENTRY = import.meta.env.VITE_MICRO_VUE_ENTRY ?? '//localhost:7101/';
 
 const page = css({
   maxWidth: 960,
@@ -79,7 +78,8 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function MicroAppHost() {
+function MicroAppHost({ appKey }: { appKey: MicroAppKey }) {
+  const app = microApps[appKey];
   const { theme, user } = useAppState();
   const slotRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<ReturnType<typeof loadMicroApp> | null>(null);
@@ -103,8 +103,8 @@ function MicroAppHost() {
 
     const instance = loadMicroApp(
       {
-        name: 'micro-vue',
-        entry: ENTRY,
+        name: app.name,
+        entry: app.entry,
         container,
         props: {
           bridge,
@@ -141,7 +141,7 @@ function MicroAppHost() {
         console.warn('[main-app] Vue 子应用卸载失败:', error);
       });
     };
-  }, [attempt, bridge]);
+  }, [app.entry, app.name, attempt, bridge]);
 
   // 主题、用户变化时通过 update 推给子应用，不重新挂载。
   useEffect(() => {

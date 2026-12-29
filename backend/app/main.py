@@ -27,8 +27,10 @@ app = FastAPI(title="Qiankun Demo API", version="0.2.0")
 default_origins = [
     "http://localhost:7099",
     "http://localhost:7101",
+    "http://localhost:7102",
     "http://127.0.0.1:7099",
     "http://127.0.0.1:7101",
+    "http://127.0.0.1:7102",
 ]
 cors_origins = [
     origin.strip()
