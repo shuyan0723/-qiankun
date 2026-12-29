@@ -12,8 +12,9 @@ import HomePage from './pages/HomePage';
 import DatabasePage from './pages/DatabasePage';
 import LoginPage from './pages/LoginPage';
 import MicroAppHost from './micro/MicroAppHost';
+import AutoCustomersHost from './micro/AutoCustomersHost';
 import { microApps } from './micro/appRegistry';
-import { unloadMicroApp } from 'qiankun';
+import { unloadApplication, unloadMicroApp } from 'qiankun';
 import {
   dismissNotice,
   logout,
@@ -300,7 +301,10 @@ function Shell() {
   async function handleLogout() {
     try {
       await Promise.all(
-        Object.values(microApps).map((app) => unloadMicroApp(app.name)),
+        [
+          unloadMicroApp(microApps.orders.name),
+          unloadApplication(microApps.customers.name),
+        ],
       );
     } catch (error) {
       console.warn('[main-app] 清理子应用缓存失败:', error);
@@ -377,6 +381,7 @@ function Shell() {
           </div>
         </header>
         <main className={content}>
+          <AutoCustomersHost visible={pathname.startsWith('/customers')} />
           <Outlet />
         </main>
       </div>
@@ -436,7 +441,7 @@ function App() {
         <Route path="orders/*" element={<MicroAppHost appKey="orders" />} />
         <Route
           path="customers/*"
-          element={<MicroAppHost appKey="customers" />}
+          element={<></>}
         />
         <Route path="database" element={<DatabasePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,76 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { css } from '@emotion/css';
 import { loadMicroApp } from 'qiankun';
 import { createBridge } from './bridge';
 import { microApps, type MicroAppKey } from './appRegistry';
+import {
+  errorActions,
+  errorNotice,
+  frame,
+  notice,
+  page,
+  retryButton,
+  skeleton,
+  skeletonLine,
+  slot,
+} from './hostStyles';
 import { getAppState, useAppState } from '../stores/appStore';
-
-const page = css({
-  maxWidth: 960,
-  margin: '0 auto',
-});
-
-const notice = css({
-  margin: '0 0 12px',
-  color: '#6b7280',
-  fontSize: 12.5,
-});
-
-const errorNotice = css({
-  margin: '0 0 12px',
-  padding: '9px 11px',
-  borderRadius: 9,
-  background: '#fef3f2',
-  color: '#b42318',
-  fontSize: 12.5,
-  lineHeight: 1.7,
-  overflowWrap: 'anywhere',
-});
-
-const errorActions = css({
-  marginTop: 8,
-});
-
-const retryButton = css({
-  padding: '6px 12px',
-  border: '1px solid #f1b5ae',
-  borderRadius: 8,
-  background: '#ffffff',
-  color: '#b42318',
-  fontSize: 12,
-  fontWeight: 600,
-
-  '&:hover': {
-    background: '#fff7f6',
-  },
-});
-
-const frame = css({
-  minHeight: 220,
-  padding: 16,
-  overflow: 'hidden',
-  border: '1px solid #e4e7f0',
-  borderRadius: 18,
-  background: '#ffffff',
-  boxShadow: '0 18px 42px -28px rgba(17, 24, 39, 0.3)',
-});
-
-const slot = css({
-  minHeight: 188,
-});
-
-const skeleton = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  marginBottom: 16,
-});
-
-const skeletonLine = css({
-  height: 14,
-  borderRadius: 7,
-  background: '#eef0f5',
-});
 
 type Status = 'loading' | 'mounted' | 'error';
 

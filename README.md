@@ -18,8 +18,9 @@
 8. 加载超时 15 秒，全局用 `addErrorHandler` 记录子应用错误。
 9. 第二个 Vue 子应用「客户管理」运行在 7102，从 `/customers` 加载，可与订单子应用来回切换，也能独立访问。
 10. 主应用提供本地演示登录页、退出登录和路由守卫：未登录访问业务路由会跳到 `/login`，登录后回到原地址；会话保存在 `localStorage`。登录只用于演示，不是安全鉴权。
-11. 退出登录时会通过 `unloadMicroApp` 清理两个子应用的缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
-12. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
+11. 订单子应用使用 `loadMicroApp` 手动加载；客户子应用使用 `registerMicroApps + start` 自动激活，并保留加载失败重试。
+12. 退出登录时订单子应用用 `unloadMicroApp`、客户子应用用 `unloadApplication` 清理缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
+13. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
 
 > 数据库浏览器目前没有登录鉴权，支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网。
 >
@@ -122,6 +123,7 @@ pnpm dev
 ### 客户子应用
 
 - 点击左侧「客户管理」进入 `/customers`，展示第二个独立构建的 Vue 子应用；
+- 客户子应用通过 `registerMicroApps + start` 自动激活，加载、主题和通知与订单子应用一致；
 - 在「订单管理」和「客户管理」之间切换时，前一个子应用会被卸载；
 - 直接访问 http://localhost:7102 也能独立运行；
 - 客户子应用同样接入 bridge：显示当前用户和主题，切主题走 `update`，并可通过「通知主应用」回调主应用；
@@ -161,6 +163,8 @@ main-app/src/
   pages/DatabasePage.tsx    数据库浏览器主体
   pages/database/           行数据、结构、SQL、编辑弹窗
   micro/MicroAppHost.tsx    加载 Vue 子应用、bridge/update
+  micro/AutoCustomersHost.tsx  registerMicroApps + start 自动激活客户子应用
+  micro/hostStyles.ts       子应用加载框、骨架屏、错误重试样式
   micro/appRegistry.ts      子应用入口配置（订单、客户）
   micro/bridge.ts           主应用 bridge 协议
   stores/appStore.ts        用户、主题、通知
@@ -221,7 +225,7 @@ pnpm build
 
 ## 下一步
 
-生产部署示例已补充；如需继续，可演示 `registerMicroApps + start` 自动激活方式。
+主流程和进阶 API 均已演示；如需继续，可把现有的无头浏览器验证整理成可重复执行的 E2E 检查脚本。
 
 ## 知识库
 

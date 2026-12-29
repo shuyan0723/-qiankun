@@ -17,6 +17,7 @@ export type MicroBridge = {
   getUser: () => User | null;
   getToken: () => string | null;
   notify: (message: string, type?: NoticeType) => void;
+  onThemeChange?: (listener: (theme: Theme) => void) => () => void;
 };
 
 export type HostProps = {
@@ -49,15 +50,27 @@ export const hostState = reactive<{
 });
 
 let bridge: MicroBridge | null = null;
+let stopThemeSubscription: (() => void) | undefined;
 
 export function applyHostProps(props: HostProps) {
   bridge = props.bridge ?? null;
   hostState.connected = Boolean(bridge);
-  hostState.theme = props.theme ?? 'light';
   hostState.user = bridge?.getUser() ?? props.user ?? null;
+
+  stopThemeSubscription?.();
+  stopThemeSubscription = undefined;
+  if (bridge?.onThemeChange) {
+    stopThemeSubscription = bridge.onThemeChange((theme) => {
+      hostState.theme = theme;
+    });
+  } else {
+    hostState.theme = props.theme ?? 'light';
+  }
 }
 
 export function resetHostProps() {
+  stopThemeSubscription?.();
+  stopThemeSubscription = undefined;
   bridge = null;
   hostState.connected = false;
   hostState.theme = 'light';

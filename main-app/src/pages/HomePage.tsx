@@ -128,10 +128,10 @@ function HomePage() {
       </div>
       <div className={progress}>
         <p>
-          <strong>当前进度：</strong>模拟登录 / 退出与路由守卫、退出清理子应用缓存、两个 Vue 子应用（订单 / 客户）、bridge 通信、加载失败兜底和生产构建预览已接入
+          <strong>当前进度：</strong>模拟登录 / 退出与路由守卫、loadMicroApp 订单子应用、registerMicroApps 自动激活客户子应用、bridge 通信、加载失败兜底和生产构建预览已接入
         </p>
         <p>
-          <strong>下一步：</strong>按需演示 registerMicroApps + start 自动激活方式
+          <strong>下一步：</strong>把浏览器验证整理成可重复执行的 E2E 检查脚本
         </p>
       </div>
     </section>
