@@ -1,0 +1,295 @@
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import net from 'node:net';
+
+const mainUrl = (process.env.E2E_MAIN_URL ?? 'http://localhost:7099').replace(/\/$/, '');
+const customersUrl = (process.env.E2E_CUSTOMERS_URL ?? 'http://localhost:7102').replace(/\/$/, '');
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return 'google-chrome';
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForTarget(port) {
+  for (let i = 0; i < 60; i += 1) {
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const page = targets.find((target) => target.type === 'page');
+      if (page) {
+        return page;
+      }
+    } catch {
+      // Chrome 还没启动完成
+    }
+    await sleep(200);
+  }
+  throw new Error('Chrome CDP 没有就绪');
+}
+
+function connect(wsUrl, errors) {
+  const ws = new WebSocket(wsUrl);
+  let nextId = 0;
+  const pending = new Map();
+
+  ws.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) {
+        reject(new Error(JSON.stringify(message.error)));
+      } else {
+        resolve(message.result);
+      }
+      return;
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      errors.push(
+        message.params.exceptionDetails?.exception?.description ??
+          message.params.exceptionDetails?.text,
+      );
+    }
+    if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+      errors.push(
+        message.params.args.map((arg) => arg.value ?? arg.description).join(' '),
+      );
+    }
+  });
+
+  const ready = new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = (nextId += 1);
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+
+  async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (result.exceptionDetails) {
+      throw new Error(JSON.stringify(result.exceptionDetails));
+    }
+    return result.result.value;
+  }
+
+  async function waitUntil(expression, timeout = 20000) {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      if (await evaluate(expression)) {
+        return true;
+      }
+      await sleep(120);
+    }
+    return false;
+  }
+
+  async function waitFor(selector, timeout = 20000) {
+    return waitUntil(
+      `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+      timeout,
+    );
+  }
+
+  async function text(selector) {
+    return evaluate(
+      `document.querySelector(${JSON.stringify(selector)})?.textContent?.trim() ?? ''`,
+    );
+  }
+
+  return { ws, ready, send, evaluate, waitUntil, waitFor, text };
+}
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(`ASSERT FAILED: ${message}`);
+  }
+  console.log(`PASS: ${message}`);
+}
+
+async function main() {
+  const chromePath = findChrome();
+  const port = await getFreePort();
+  const profile = mkdtempSync(join(tmpdir(), 'qiankun-e2e-'));
+  const errors = [];
+  const chrome = spawn(
+    chromePath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profile}`,
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+  let spawnError;
+  chrome.on('error', (error) => {
+    spawnError = error;
+  });
+
+  try {
+    const target = await waitForTarget(port);
+    if (spawnError) {
+      throw spawnError;
+    }
+    const page = connect(target.webSocketDebuggerUrl, errors);
+    await page.ready;
+    await page.send('Runtime.enable');
+    await page.send('Page.enable');
+
+    const fill = async (selector, value) => {
+      await page.evaluate(`(() => {
+        const input = document.querySelector(${JSON.stringify(selector)});
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(input, ${JSON.stringify(value)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+    };
+
+    const login = async () => {
+      await page.waitFor('[data-testid="login-page"]');
+      await fill('[data-testid="login-username"]', 'admin');
+      await fill('[data-testid="login-password"]', '123456');
+      await page.evaluate(
+        `document.querySelector('[data-testid="login-submit"]').click()`,
+      );
+    };
+
+    // 1. 路由守卫 + 模拟登录
+    await page.send('Page.navigate', { url: `${mainUrl}/orders` });
+    await page.waitFor('[data-testid="login-page"]');
+    assert(
+      (await page.evaluate('location.pathname')) === '/login',
+      '未登录访问 /orders 会跳到登录页',
+    );
+    await login();
+    await page.waitFor('[data-testid="vue-app"]');
+    await page.waitFor('[data-testid="order-link-ORD-1001"]');
+    assert(
+      (await page.text('[data-testid="current-user"]')).includes('王小明'),
+      '登录后主应用显示当前用户',
+    );
+    assert(
+      (await page.text('[data-testid="vue-user"]')).includes('王小明'),
+      '订单子应用通过 bridge 显示用户',
+    );
+
+    // 2. 主应用主题 update + 子应用计数器保留
+    await page.evaluate(`document.querySelector('[data-testid="vue-inc"]').click()`);
+    await sleep(250);
+    await page.evaluate(`document.querySelector('[data-testid="theme-toggle"]').click()`);
+    await sleep(600);
+    assert(
+      (await page.text('[data-testid="vue-theme"]')).includes('深色'),
+      '主应用切换主题后订单子应用变深色',
+    );
+    assert(
+      (await page.text('[data-testid="vue-inc"]')).includes('Vue +1：1'),
+      '主题切换没有导致订单子应用重新挂载',
+    );
+
+    // 3. 子应用通知主应用
+    await page.evaluate(`document.querySelector('[data-testid="vue-notify"]').click()`);
+    await page.waitUntil(
+      `[...document.querySelectorAll('[data-testid="notice"]')].some((el) => el.textContent.includes('Vue 子应用：订单数据已刷新'))`,
+    );
+    assert(true, '订单子应用通过 bridge 通知主应用');
+
+    // 4. 客户子应用 registerMicroApps + start 自动激活
+    await page.evaluate(`document.querySelector('[data-testid="nav-customers"]').click()`);
+    await page.waitFor('[data-testid="customers-app"]');
+    await page.waitFor('[data-testid="customer-list"]');
+    assert(
+      await page.evaluate(`!document.querySelector('[data-testid="vue-app"]')`),
+      '切到客户管理后订单子应用已卸载',
+    );
+    assert(
+      (await page.text('[data-testid="customers-user"]')).includes('王小明'),
+      '客户子应用通过 bridge 显示用户',
+    );
+    assert(
+      (await page.text('[data-testid="customers-theme"]')).includes('深色'),
+      '客户子应用同步主应用主题',
+    );
+    await page.evaluate(`document.querySelector('[data-testid="customers-notify"]').click()`);
+    await page.waitUntil(
+      `[...document.querySelectorAll('[data-testid="notice"]')].some((el) => el.textContent.includes('客户子应用：客户数据已刷新'))`,
+    );
+    assert(true, '客户子应用通过 bridge 通知主应用');
+
+    // 5. 独立运行客户子应用
+    await page.send('Page.navigate', { url: `${customersUrl}/` });
+    await page.waitFor('[data-testid="customers-app"]');
+    await page.waitFor('[data-testid="customer-list"]');
+    assert(
+      (await page.text('[data-testid="customers-user"]')).includes('独立运行'),
+      '客户子应用可以独立运行',
+    );
+
+    // 6. 退出登录清理两种加载方式的缓存
+    await page.send('Page.navigate', { url: `${mainUrl}/customers` });
+    await page.waitFor('[data-testid="customers-app"]');
+    await page.evaluate(`document.querySelector('[data-testid="logout"]').click()`);
+    await page.waitFor('[data-testid="login-page"]');
+    assert(
+      await page.evaluate(`!document.querySelector('[data-testid="customers-app"]')`),
+      '退出登录后客户子应用卸载',
+    );
+
+    if (errors.length) {
+      throw new Error(`控制台出现错误:\n${errors.join('\n')}`);
+    }
+    console.log('PASS: 控制台无错误');
+    console.log('E2E smoke passed.');
+  } finally {
+    chrome.kill();
+    await sleep(500);
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch {
+      // Windows 上 Chrome 退出后偶尔还会短暂占用 profile 文件
+    }
+  }
+}
+
+main().catch((error) => {
+  console.error('E2E failed:', error);
+  process.exitCode = 1;
+});

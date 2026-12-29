@@ -1,6 +1,6 @@
 # qiankun 微前端项目：React 主应用 + Vue 3 子应用
 
-当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览与 Nginx 部署示例**。
+当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览与 Nginx 部署示例 + E2E 冒烟脚本**。
 
 ## 当前功能
 
@@ -207,6 +207,16 @@ docker-compose.yml          PostgreSQL 开发数据库
 | DELETE | `/api/db/tables/{table}/rows` | 按主键删除行 |
 | POST | `/api/db/query` | 执行 SQL，`readOnly` 默认 true |
 
+## E2E 检查
+
+先运行 `pnpm dev` 启动完整环境，再执行：
+
+```bash
+pnpm e2e
+```
+
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单子应用、主题 `update`、bridge 通知、`registerMicroApps` 自动激活的客户子应用、独立运行和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+
 ## 生产部署
 
 先构建三个应用：
@@ -225,7 +235,7 @@ pnpm build
 
 ## 下一步
 
-主流程和进阶 API 均已演示；如需继续，可把现有的无头浏览器验证整理成可重复执行的 E2E 检查脚本。
+主流程、进阶 API 和 E2E 冒烟脚本均已接入；后续可按需扩展错误重试、跨页同步等 E2E 场景，或接入真实接口与部署环境。
 
 ## 知识库
 
