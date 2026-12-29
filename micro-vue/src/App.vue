@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import { css } from '@emotion/css';
+import { hostState, navigateHost, notifyHost } from './bridge';
 
 const count = ref(0);
+
+const dark = computed(() => hostState.theme === 'dark');
+const userLabel = computed(() =>
+  hostState.connected
+    ? (hostState.user?.name ?? '未登录')
+    : '独立运行（无主应用）',
+);
+const themeLabel = computed(() => (dark.value ? '深色' : '浅色'));
 
 const shell = css({
   padding: 24,
@@ -24,9 +33,15 @@ const shell = css({
   },
 });
 
+const shellDark = css({
+  borderColor: '#234336',
+  background: '#0f1e17',
+  color: '#e6f4ec',
+});
+
 const header = css({
   display: 'flex',
-  alignItems: 'center',
+  alignItems: 'flex-start',
   justifyContent: 'space-between',
   flexWrap: 'wrap',
   gap: 12,
@@ -43,11 +58,63 @@ const badge = css({
   fontWeight: 700,
 });
 
+const badgeDark = css({
+  background: '#16382b',
+  color: '#7ee2b8',
+});
+
 const title = css({
   margin: '6px 0 0',
   color: '#10231b',
   fontSize: 22,
   fontWeight: 800,
+});
+
+const titleDark = css({
+  color: '#e6f4ec',
+});
+
+const meta = css({
+  margin: '6px 0 0',
+  color: '#738b80',
+  fontSize: 11.5,
+  lineHeight: 1.6,
+});
+
+const metaDark = css({
+  color: '#8fb3a2',
+});
+
+const actions = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 8,
+});
+
+const actionButton = css({
+  padding: '6px 10px',
+  border: '1px solid #cfe5d8',
+  borderRadius: 9,
+  background: '#ffffff',
+  color: '#194a36',
+  fontSize: 11.5,
+  fontWeight: 600,
+
+  '&:hover': {
+    borderColor: '#0f9f6e',
+  },
+
+  '&:disabled': {
+    cursor: 'not-allowed',
+    opacity: 0.45,
+  },
+});
+
+const actionButtonDark = css({
+  borderColor: '#234336',
+  background: '#13291f',
+  color: '#c7e9d8',
 });
 
 const counter = css({
@@ -63,23 +130,64 @@ const counter = css({
     borderColor: '#0f9f6e',
   },
 });
+
+const counterDark = css({
+  borderColor: '#234336',
+  background: '#13291f',
+  color: '#c7e9d8',
+});
+
+function notify() {
+  notifyHost('Vue 子应用：订单数据已刷新', 'success');
+}
 </script>
 
 <template>
-  <section :class="shell" data-testid="vue-app">
+  <section
+    :class="dark ? [shell, shellDark] : shell"
+    data-testid="vue-app"
+    :data-theme="hostState.theme"
+  >
     <header :class="header">
       <div>
-        <span :class="badge">Vue 3 子应用 · Vue Router</span>
-        <h2 :class="title">订单管理</h2>
+        <span :class="dark ? [badge, badgeDark] : badge">
+          Vue 3 子应用 · Vue Router
+        </span>
+        <h2 :class="dark ? [title, titleDark] : title">订单管理</h2>
+        <p :class="dark ? [meta, metaDark] : meta">
+          当前用户：<span data-testid="vue-user">{{ userLabel }}</span>
+          · 主题：<span data-testid="vue-theme">{{ themeLabel }}</span>
+        </p>
       </div>
-      <button
-        type="button"
-        :class="counter"
-        data-testid="vue-inc"
-        @click="count += 1"
-      >
-        Vue +1：{{ count }}
-      </button>
+
+      <div :class="actions">
+        <button
+          type="button"
+          :class="dark ? [actionButton, actionButtonDark] : actionButton"
+          :disabled="!hostState.connected"
+          data-testid="vue-notify"
+          @click="notify"
+        >
+          通知主应用
+        </button>
+        <button
+          type="button"
+          :class="dark ? [actionButton, actionButtonDark] : actionButton"
+          :disabled="!hostState.connected"
+          data-testid="vue-home"
+          @click="navigateHost('/')"
+        >
+          回主应用首页
+        </button>
+        <button
+          type="button"
+          :class="dark ? [counter, counterDark] : counter"
+          data-testid="vue-inc"
+          @click="count += 1"
+        >
+          Vue +1：{{ count }}
+        </button>
+      </div>
     </header>
 
     <RouterView />

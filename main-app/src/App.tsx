@@ -8,7 +8,13 @@ import {
   useLocation,
 } from 'react-router-dom';
 import HomePage from './pages/HomePage';
+import DatabasePage from './pages/DatabasePage';
 import MicroAppHost from './micro/MicroAppHost';
+import {
+  dismissNotice,
+  toggleTheme,
+  useAppState,
+} from './stores/appStore';
 
 const shell = css({
   display: 'grid',
@@ -144,6 +150,8 @@ const topbar = css({
   height: 60,
   display: 'flex',
   alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
   padding: '0 24px',
   borderBottom: '1px solid #e5e7eb',
   background: '#ffffff',
@@ -156,6 +164,48 @@ const topbar = css({
   },
 });
 
+const shellDark = css({
+  background: '#0f172a',
+  color: '#e5e7eb',
+});
+
+const topbarDark = css({
+  borderBottomColor: '#1f2937',
+  background: '#111827',
+  color: '#f9fafb',
+});
+
+const topbarActions = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  whiteSpace: 'nowrap',
+});
+
+const themeButton = css({
+  padding: '6px 10px',
+  border: '1px solid #d1d5db',
+  borderRadius: 8,
+  background: 'transparent',
+  color: 'inherit',
+  fontSize: 12,
+  fontWeight: 600,
+
+  '&:hover': {
+    borderColor: '#818cf8',
+  },
+});
+
+const userBadge = css({
+  color: 'inherit',
+  fontSize: 12,
+  opacity: 0.8,
+
+  '@media (max-width: 760px)': {
+    display: 'none',
+  },
+});
+
 const content = css({
   flex: 1,
   padding: 24,
@@ -165,15 +215,68 @@ const content = css({
   },
 });
 
+const toastStack = css({
+  position: 'fixed',
+  top: 76,
+  right: 24,
+  zIndex: 20,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  maxWidth: 320,
+});
+
+const toast = css({
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 10,
+  padding: '10px 12px',
+  borderRadius: 10,
+  background: '#ffffff',
+  color: '#111827',
+  fontSize: 12.5,
+  lineHeight: 1.6,
+  boxShadow: '0 14px 32px -18px rgba(17, 24, 39, 0.5)',
+  borderLeft: '3px solid #0f9f6e',
+});
+
+const toastError = css({
+  borderLeftColor: '#dc2626',
+});
+
+const toastInfo = css({
+  borderLeftColor: '#4f46e5',
+});
+
+const toastClose = css({
+  marginLeft: 'auto',
+  padding: 0,
+  border: 'none',
+  background: 'transparent',
+  color: '#9ca3af',
+  fontSize: 14,
+  lineHeight: 1,
+
+  '&:hover': {
+    color: '#374151',
+  },
+});
+
 const navClassName = ({ isActive }: { isActive: boolean }) =>
   isActive ? `${navLink} ${navLinkActive}` : navLink;
 
 function Shell() {
   const { pathname } = useLocation();
-  const pageTitle = pathname.startsWith('/orders') ? '订单管理' : '首页';
+  const { user, theme, notices } = useAppState();
+  const pageTitle = pathname.startsWith('/orders')
+    ? '订单管理'
+    : pathname.startsWith('/database')
+      ? '数据库'
+      : '首页';
+  const dark = theme === 'dark';
 
   return (
-    <div className={shell}>
+    <div className={dark ? `${shell} ${shellDark}` : shell}>
       <aside className={sidebar}>
         <div className={brand}>
           <span className={brandMark} aria-hidden="true">
@@ -196,16 +299,64 @@ function Shell() {
           >
             订单管理
           </NavLink>
+          <NavLink
+            to="/database"
+            className={navClassName}
+            data-testid="nav-database"
+          >
+            数据库
+          </NavLink>
         </nav>
 
         <span className={sideNote}>qiankun 3.1.0</span>
       </aside>
 
       <div className={workspace}>
-        <header className={topbar}>{pageTitle}</header>
+        <header className={dark ? `${topbar} ${topbarDark}` : topbar}>
+          <span>{pageTitle}</span>
+          <div className={topbarActions}>
+            <span className={userBadge} data-testid="current-user">
+              {user.name} · {user.roles.join(' / ')}
+            </span>
+            <button
+              type="button"
+              className={themeButton}
+              onClick={toggleTheme}
+              data-testid="theme-toggle"
+            >
+              主题：{dark ? '深色' : '浅色'}
+            </button>
+          </div>
+        </header>
         <main className={content}>
           <Outlet />
         </main>
+      </div>
+
+      <div className={toastStack} aria-live="polite" data-testid="notice-stack">
+        {notices.map((notice) => (
+          <div
+            key={notice.id}
+            className={
+              notice.type === 'error'
+                ? `${toast} ${toastError}`
+                : notice.type === 'info'
+                  ? `${toast} ${toastInfo}`
+                  : toast
+            }
+            data-testid="notice"
+          >
+            <span>{notice.message}</span>
+            <button
+              type="button"
+              className={toastClose}
+              aria-label="关闭提示"
+              onClick={() => dismissNotice(notice.id)}
+            >
+              ×
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -217,6 +368,7 @@ function App() {
       <Route element={<Shell />}>
         <Route index element={<HomePage />} />
         <Route path="orders/*" element={<MicroAppHost />} />
+        <Route path="database" element={<DatabasePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

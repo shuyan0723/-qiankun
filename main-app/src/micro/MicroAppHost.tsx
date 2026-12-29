@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { loadMicroApp } from 'qiankun';
+import { createBridge } from './bridge';
+import { getAppState, useAppState } from '../stores/appStore';
 
 const ENTRY = import.meta.env.VITE_MICRO_VUE_ENTRY ?? '//localhost:7101/';
 
@@ -47,9 +49,14 @@ function getErrorMessage(error: unknown) {
 }
 
 function MicroAppHost() {
+  const { theme, user } = useAppState();
   const slotRef = useRef<HTMLDivElement>(null);
+  const instanceRef = useRef<ReturnType<typeof loadMicroApp> | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // bridge 只创建一次；其中的方法始终读取主应用 store 的当前值。
+  const bridge = useMemo(() => createBridge(), []);
 
   useEffect(() => {
     const container = slotRef.current;
@@ -64,12 +71,18 @@ function MicroAppHost() {
         name: 'micro-vue',
         entry: ENTRY,
         container,
+        props: {
+          bridge,
+          theme: getAppState().theme,
+          user: getAppState().user,
+        },
       },
       {
         sandbox: { styleIsolation: false },
         loadTimeout: 15_000,
       },
     );
+    instanceRef.current = instance;
 
     instance.mountPromise
       .then(() => {
@@ -88,11 +101,26 @@ function MicroAppHost() {
 
     return () => {
       cancelled = true;
+      instanceRef.current = null;
       void instance.unmount().catch((error: unknown) => {
         console.warn('[main-app] Vue 子应用卸载失败:', error);
       });
     };
-  }, []);
+  }, [bridge]);
+
+  // 主题、用户变化时通过 update 推给子应用，不重新挂载。
+  useEffect(() => {
+    if (status !== 'mounted') {
+      return;
+    }
+    const instance = instanceRef.current;
+    if (!instance?.update) {
+      return;
+    }
+    void instance.update({ bridge, theme, user }).catch((error: unknown) => {
+      console.warn('[main-app] Vue 子应用 update 失败:', error);
+    });
+  }, [bridge, status, theme, user]);
 
   return (
     <section className={page} data-testid="micro-app-page">

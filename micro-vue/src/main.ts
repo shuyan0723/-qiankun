@@ -3,6 +3,11 @@ import type { App as VueApp } from 'vue';
 import { injectGlobal } from '@emotion/css';
 import App from './App.vue';
 import { createAppRouter } from './router';
+import {
+  applyHostProps,
+  resetHostProps,
+  type HostProps,
+} from './bridge';
 
 let app: VueApp<Element> | undefined;
 
@@ -21,18 +26,28 @@ export async function bootstrap() {
   console.info('[micro-vue] bootstrap');
 }
 
-export async function mount(props: { container?: HTMLElement }) {
+export async function mount(
+  props: HostProps & { container?: HTMLElement },
+) {
   console.info('[micro-vue] mount');
+  applyHostProps(props);
   if (!props.container) {
     throw new Error('[micro-vue] mount 缺少 props.container');
   }
   render(props.container);
 }
 
+// 主应用切换主题、用户信息变化时调用，不重新挂载。
+export async function update(props: HostProps) {
+  console.info('[micro-vue] update');
+  applyHostProps(props);
+}
+
 export async function unmount() {
   console.info('[micro-vue] unmount');
   app?.unmount();
   app = undefined;
+  resetHostProps();
 }
 
 if (!window.__POWERED_BY_QIANKUN__) {

@@ -15,5 +15,6 @@ coverage/
 
 # Python / FastAPI
 backend/.venv/
+backend/.pgdata/
 **/__pycache__/
 *.py[cod]

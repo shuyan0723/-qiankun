@@ -68,6 +68,23 @@ const primaryButton = css({
   },
 });
 
+const secondaryButton = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '10px 16px',
+  border: '1px solid #d9deea',
+  borderRadius: 10,
+  background: '#ffffff',
+  color: '#344054',
+  fontSize: 13,
+  fontWeight: 600,
+
+  '&:hover': {
+    borderColor: '#b9c2d6',
+    background: '#f8fafc',
+  },
+});
+
 const progress = css({
   display: 'flex',
   flexDirection: 'column',
@@ -101,13 +118,20 @@ function HomePage() {
         <Link to="/orders" className={primaryButton} data-testid="go-orders">
           进入订单管理 →
         </Link>
+        <Link
+          to="/database"
+          className={secondaryButton}
+          data-testid="go-database"
+        >
+          打开数据库浏览器
+        </Link>
       </div>
       <div className={progress}>
         <p>
-          <strong>当前进度：</strong>FastAPI 订单接口已接入，前端改为真实请求
+          <strong>当前进度：</strong>FastAPI、bridge 通信和 PostgreSQL 数据库浏览器已接入
         </p>
         <p>
-          <strong>下一步：</strong>加 bridge 通信（用户、通知、update）
+          <strong>下一步：</strong>给数据库管理页和订单页增加登录鉴权
         </p>
       </div>
     </section>
