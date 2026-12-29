@@ -12,6 +12,8 @@ import HomePage from './pages/HomePage';
 import DatabasePage from './pages/DatabasePage';
 import LoginPage from './pages/LoginPage';
 import MicroAppHost from './micro/MicroAppHost';
+import { microApps } from './micro/appRegistry';
+import { unloadMicroApp } from 'qiankun';
 import {
   dismissNotice,
   logout,
@@ -295,6 +297,17 @@ function Shell() {
         : '首页';
   const dark = theme === 'dark';
 
+  async function handleLogout() {
+    try {
+      await Promise.all(
+        Object.values(microApps).map((app) => unloadMicroApp(app.name)),
+      );
+    } catch (error) {
+      console.warn('[main-app] 清理子应用缓存失败:', error);
+    }
+    logout();
+  }
+
   return (
     <div className={dark ? `${shell} ${shellDark}` : shell}>
       <aside className={sidebar}>
@@ -356,7 +369,7 @@ function Shell() {
             <button
               type="button"
               className={logoutButton}
-              onClick={logout}
+              onClick={() => void handleLogout()}
               data-testid="logout"
             >
               退出

@@ -1,8 +1,14 @@
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { injectGlobal } from '@emotion/css';
-import { addErrorHandler } from 'qiankun';
+import { addErrorHandler, isRuntimeCompatible } from 'qiankun';
 import App from './App';
+
+if (!isRuntimeCompatible()) {
+  console.warn(
+    '[qiankun] 当前浏览器环境不兼容，请使用支持 Proxy 的现代浏览器',
+  );
+}
 
 // 兜底记录子应用加载、挂载、卸载过程中的错误。
 addErrorHandler((error: unknown) => {

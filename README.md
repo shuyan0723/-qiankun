@@ -18,6 +18,7 @@
 8. 加载超时 15 秒，全局用 `addErrorHandler` 记录子应用错误。
 9. 第二个 Vue 子应用「客户管理」运行在 7102，从 `/customers` 加载，可与订单子应用来回切换，也能独立访问。
 10. 主应用提供本地演示登录页、退出登录和路由守卫：未登录访问业务路由会跳到 `/login`，登录后回到原地址；会话保存在 `localStorage`。登录只用于演示，不是安全鉴权。
+11. 退出登录时会通过 `unloadMicroApp` 清理两个子应用的缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
 
 > 数据库浏览器目前没有登录鉴权，支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网。
 >
@@ -203,7 +204,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 
 ## 下一步
 
-模拟登录、退出和路由守卫已接入；如需继续，可按需演示 `registerMicroApps + start`、`unloadMicroApp`、`isRuntimeCompatible` 等进阶 API。
+模拟登录、退出、路由守卫、`unloadMicroApp` 和 `isRuntimeCompatible` 已接入；如需继续，可演示 `registerMicroApps + start` 自动激活方式或补生产部署配置。
 
 ## 知识库
 

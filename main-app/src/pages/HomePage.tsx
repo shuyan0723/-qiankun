@@ -128,10 +128,10 @@ function HomePage() {
       </div>
       <div className={progress}>
         <p>
-          <strong>当前进度：</strong>模拟登录 / 退出与路由守卫、两个 Vue 子应用（订单 / 客户）、bridge 通信、加载失败兜底和生产构建预览已接入
+          <strong>当前进度：</strong>模拟登录 / 退出与路由守卫、退出清理子应用缓存、两个 Vue 子应用（订单 / 客户）、bridge 通信、加载失败兜底和生产构建预览已接入
         </p>
         <p>
-          <strong>下一步：</strong>按需演示 registerMicroApps、unloadMicroApp 等进阶 API
+          <strong>下一步：</strong>按需演示 registerMicroApps + start 自动激活方式
         </p>
       </div>
     </section>
