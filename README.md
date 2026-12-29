@@ -1,6 +1,6 @@
 # qiankun 微前端项目：React 主应用 + Vue 3 子应用
 
-当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览**。
+当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览与 Nginx 部署示例**。
 
 ## 当前功能
 
@@ -19,6 +19,7 @@
 9. 第二个 Vue 子应用「客户管理」运行在 7102，从 `/customers` 加载，可与订单子应用来回切换，也能独立访问。
 10. 主应用提供本地演示登录页、退出登录和路由守卫：未登录访问业务路由会跳到 `/login`，登录后回到原地址；会话保存在 `localStorage`。登录只用于演示，不是安全鉴权。
 11. 退出登录时会通过 `unloadMicroApp` 清理两个子应用的缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
+12. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
 
 > 数据库浏览器目前没有登录鉴权，支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网。
 >
@@ -202,9 +203,25 @@ docker-compose.yml          PostgreSQL 开发数据库
 | DELETE | `/api/db/tables/{table}/rows` | 按主键删除行 |
 | POST | `/api/db/query` | 执行 SQL，`readOnly` 默认 true |
 
+## 生产部署
+
+先构建三个应用：
+
+```bash
+pnpm build
+```
+
+产物分别是 `main-app/dist`、`micro-vue/dist` 和 `micro-customers/dist`。把三个目录放到 Nginx 的静态目录，参考 [deploy/nginx.conf](deploy/nginx.conf) 配置：
+
+- 主应用需要 `try_files $uri $uri/ /index.html;`，否则刷新 `/orders/detail/ORD-1001` 这类深链接会 404；
+- 两个子应用的服务器都要允许主应用域名跨域（示例里是 `http://localhost:7099`，上线时替换成实际域名）；
+- 子应用入口 HTML 建议 `no-cache`，带 hash 的静态资源可以长期缓存；
+- 如果子应用部署到其他地址，构建前用 `VITE_MICRO_VUE_ENTRY`、`VITE_MICRO_CUSTOMERS_ENTRY` 覆盖入口；
+- 本地仍可用 `pnpm preview` 验证三个生产构建产物，Nginx 配置只在真实部署环境里生效。
+
 ## 下一步
 
-模拟登录、退出、路由守卫、`unloadMicroApp` 和 `isRuntimeCompatible` 已接入；如需继续，可演示 `registerMicroApps + start` 自动激活方式或补生产部署配置。
+生产部署示例已补充；如需继续，可演示 `registerMicroApps + start` 自动激活方式。
 
 ## 知识库
 
