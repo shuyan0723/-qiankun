@@ -13,12 +13,14 @@ export type { NoticeType, User };
  */
 export type MicroBridge = {
   getUser: () => User | null;
+  getToken: () => string | null;
   notify: (message: string, type?: NoticeType) => void;
 };
 
 export function createBridge(): MicroBridge {
   return {
     getUser: () => getAppState().user,
+    getToken: () => getAppState().token,
     notify: (message, type = 'success') => {
       pushNotice(message, type);
     },

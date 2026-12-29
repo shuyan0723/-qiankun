@@ -1,6 +1,6 @@
 # qiankun 微前端项目：React 主应用 + Vue 3 子应用
 
-当前进度：**React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览**。
+当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览**。
 
 ## 当前功能
 
@@ -17,8 +17,11 @@
 7. 样式全部由 Emotion CSS-in-JS 维护；JS 沙箱开启，`styleIsolation: false`。
 8. 加载超时 15 秒，全局用 `addErrorHandler` 记录子应用错误。
 9. 第二个 Vue 子应用「客户管理」运行在 7102，从 `/customers` 加载，可与订单子应用来回切换，也能独立访问。
+10. 主应用提供本地演示登录页、退出登录和路由守卫：未登录访问业务路由会跳到 `/login`，登录后回到原地址；会话保存在 `localStorage`。登录只用于演示，不是安全鉴权。
 
 > 数据库浏览器目前没有登录鉴权，支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网。
+>
+> 当前登录也是纯前端演示：账号写死为 `admin / 123456`，没有接入真实账号服务；不要把这种登录当作生产环境的权限边界。
 
 ## 环境要求
 
@@ -77,6 +80,15 @@ pnpm dev
 只启动后端可以用 `pnpm dev:api`。
 
 ## 怎么操作
+
+### 登录与路由守卫
+
+- 打开 http://localhost:7099 会先进入登录页；
+- 演示账号 `admin`，密码 `123456`（表单已预填）；
+- 登录后进入首页，可访问订单、客户和数据库浏览器；
+- 未登录直接访问 `/orders`，登录后会自动回到订单页；
+- 登录态保存在浏览器 `localStorage`，刷新不会掉线；
+- 顶栏「退出」会清除会话并卸载当前子应用，再回到登录页。
 
 ### 订单子应用
 
@@ -143,6 +155,7 @@ backend/
 main-app/src/
   App.tsx                   壳、侧边栏、路由、主题、通知
   pages/HomePage.tsx
+  pages/LoginPage.tsx       模拟登录页（账号写死、localStorage 会话）
   pages/DatabasePage.tsx    数据库浏览器主体
   pages/database/           行数据、结构、SQL、编辑弹窗
   micro/MicroAppHost.tsx    加载 Vue 子应用、bridge/update
@@ -190,7 +203,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 
 ## 下一步
 
-核心 qiankun 能力已覆盖；如需继续，可按需演示 `registerMicroApps + start`、`unloadMicroApp`、`isRuntimeCompatible` 等进阶 API。
+模拟登录、退出和路由守卫已接入；如需继续，可按需演示 `registerMicroApps + start`、`unloadMicroApp`、`isRuntimeCompatible` 等进阶 API。
 
 ## 知识库
 

@@ -16,12 +16,22 @@ export type Notice = {
 };
 
 export type AppState = {
-  user: User;
+  user: User | null;
+  token: string | null;
   theme: Theme;
   notices: Notice[];
 };
 
 const THEME_COOKIE_KEY = 'qiankun-theme';
+const AUTH_STORAGE_KEY = 'qiankun-auth';
+
+type AuthSession = {
+  token: string;
+  user: User;
+};
+
+export const DEMO_USERNAME = 'admin';
+export const DEMO_PASSWORD = '123456';
 
 function readStoredTheme(): Theme {
   try {
@@ -42,13 +52,46 @@ function storeTheme(theme: Theme) {
   }
 }
 
+function readSession(): AuthSession | null {
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as Partial<AuthSession>;
+    if (
+      typeof parsed?.token !== 'string' ||
+      !parsed.user ||
+      typeof parsed.user.id !== 'string' ||
+      typeof parsed.user.name !== 'string' ||
+      !Array.isArray(parsed.user.roles)
+    ) {
+      return null;
+    }
+    return { token: parsed.token, user: parsed.user as User };
+  } catch {
+    return null;
+  }
+}
+
+function storeSession(session: AuthSession | null) {
+  try {
+    if (session) {
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    }
+  } catch {
+    // 浏览器禁用本地存储时只保留内存会话。
+  }
+}
+
+const initialSession = readSession();
+
 // 主应用 store 是唯一数据源：bridge 只读取当前值，子应用不保留副本。
 const initialState: AppState = {
-  user: {
-    id: 'U-1001',
-    name: '王小明',
-    roles: ['管理员', '运营'],
-  },
+  user: initialSession?.user ?? null,
+  token: initialSession?.token ?? null,
   theme: readStoredTheme(),
   notices: [],
 };
@@ -84,6 +127,41 @@ export function toggleTheme() {
   const theme = state.theme === 'light' ? 'dark' : 'light';
   storeTheme(theme);
   setState({ theme });
+}
+
+export function login(
+  username: string,
+  password: string,
+): { ok: true } | { ok: false; message: string } {
+  const normalized = username.trim();
+  if (!normalized) {
+    return { ok: false, message: '请输入用户名' };
+  }
+  if (!password) {
+    return { ok: false, message: '请输入密码' };
+  }
+  if (normalized !== DEMO_USERNAME || password !== DEMO_PASSWORD) {
+    return {
+      ok: false,
+      message: `用户名或密码不正确（演示账号：${DEMO_USERNAME} / ${DEMO_PASSWORD}）`,
+    };
+  }
+  const session: AuthSession = {
+    token: `demo-token-${Date.now()}`,
+    user: {
+      id: 'U-1001',
+      name: '王小明',
+      roles: ['管理员', '运营'],
+    },
+  };
+  storeSession(session);
+  setState({ user: session.user, token: session.token });
+  return { ok: true };
+}
+
+export function logout() {
+  storeSession(null);
+  setState({ user: null, token: null });
 }
 
 let nextNoticeId = 0;

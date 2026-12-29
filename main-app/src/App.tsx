@@ -1,4 +1,5 @@
 import { css } from '@emotion/css';
+import type { ReactNode } from 'react';
 import {
   Navigate,
   NavLink,
@@ -9,9 +10,11 @@ import {
 } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import DatabasePage from './pages/DatabasePage';
+import LoginPage from './pages/LoginPage';
 import MicroAppHost from './micro/MicroAppHost';
 import {
   dismissNotice,
+  logout,
   toggleTheme,
   useAppState,
 } from './stores/appStore';
@@ -196,6 +199,21 @@ const themeButton = css({
   },
 });
 
+const logoutButton = css({
+  padding: '6px 10px',
+  border: '1px solid #d1d5db',
+  borderRadius: 8,
+  background: 'transparent',
+  color: 'inherit',
+  fontSize: 12,
+  fontWeight: 600,
+
+  '&:hover': {
+    borderColor: '#fca5a5',
+    color: '#dc2626',
+  },
+});
+
 const userBadge = css({
   color: 'inherit',
   fontSize: 12,
@@ -325,7 +343,7 @@ function Shell() {
           <span>{pageTitle}</span>
           <div className={topbarActions}>
             <span className={userBadge} data-testid="current-user">
-              {user.name} · {user.roles.join(' / ')}
+              {user ? `${user.name} · ${user.roles.join(' / ')}` : '未登录'}
             </span>
             <button
               type="button"
@@ -334,6 +352,14 @@ function Shell() {
               data-testid="theme-toggle"
             >
               主题：{dark ? '深色' : '浅色'}
+            </button>
+            <button
+              type="button"
+              className={logoutButton}
+              onClick={logout}
+              data-testid="logout"
+            >
+              退出
             </button>
           </div>
         </header>
@@ -371,10 +397,28 @@ function Shell() {
   );
 }
 
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { user } = useAppState();
+  const location = useLocation();
+
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <Routes>
-      <Route element={<Shell />}>
+      <Route path="login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <Shell />
+          </RequireAuth>
+        }
+      >
         <Route index element={<HomePage />} />
         <Route path="orders/*" element={<MicroAppHost appKey="orders" />} />
         <Route

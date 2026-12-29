@@ -15,6 +15,7 @@ export type User = {
  */
 export type MicroBridge = {
   getUser: () => User | null;
+  getToken: () => string | null;
   notify: (message: string, type?: NoticeType) => void;
 };
 
