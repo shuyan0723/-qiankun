@@ -1,8 +1,15 @@
-import { createApp } from 'vue';
+import { createApp, watch } from 'vue';
 import type { App as VueApp } from 'vue';
 import { injectGlobal, sheet } from '@emotion/css';
 import App from './App.vue';
 import { createAppRouter } from './router';
+import {
+  applyHostProps,
+  hostState,
+  resetHostProps,
+  watchThemeCookie,
+  type HostProps,
+} from './bridge';
 
 let app: VueApp<Element> | undefined;
 
@@ -24,22 +31,28 @@ export async function bootstrap() {
   console.info('[micro-customers] bootstrap');
 }
 
-export async function mount(props: { container?: HTMLElement }) {
+export async function mount(
+  props: HostProps & { container?: HTMLElement },
+) {
   console.info('[micro-customers] mount');
+  applyHostProps(props);
   if (!props.container) {
     throw new Error('[micro-customers] mount 缺少 props.container');
   }
   render(props.container);
 }
 
-export async function update() {
+// 主应用切换主题、用户信息变化时调用，不重新挂载。
+export async function update(props: HostProps) {
   console.info('[micro-customers] update');
+  applyHostProps(props);
 }
 
 export async function unmount() {
   console.info('[micro-customers] unmount');
   app?.unmount();
   app = undefined;
+  resetHostProps();
 }
 
 if (!window.__POWERED_BY_QIANKUN__) {
@@ -60,5 +73,14 @@ if (!window.__POWERED_BY_QIANKUN__) {
     }
   `;
 
+  watchThemeCookie();
   render(document);
+  watch(
+    () => hostState.theme,
+    (theme) => {
+      document.body.style.background =
+        theme === 'dark' ? '#0b1624' : '#eef4fb';
+    },
+    { immediate: true },
+  );
 }

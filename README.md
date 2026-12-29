@@ -110,6 +110,7 @@ pnpm dev
 - 点击左侧「客户管理」进入 `/customers`，展示第二个独立构建的 Vue 子应用；
 - 在「订单管理」和「客户管理」之间切换时，前一个子应用会被卸载；
 - 直接访问 http://localhost:7102 也能独立运行；
+- 客户子应用同样接入 bridge：显示当前用户和主题，切主题走 `update`，并可通过「通知主应用」回调主应用；
 - 生产构建后运行 `pnpm preview`，同样可以加载两个子应用。
 
 ## 配置说明
@@ -163,7 +164,8 @@ micro-vue/src/
 
 micro-customers/src/
   main.ts                   bootstrap / mount / update / unmount
-  App.vue                   客户子应用外壳
+  App.vue                   客户子应用外壳、主题、bridge 操作
+  bridge.ts                 子应用 bridge 客户端
   router/index.ts           Vue Router（被主应用加载时 base 为 /customers）
   views/CustomerList.vue    客户列表
 

@@ -1,6 +1,16 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { RouterView } from 'vue-router';
 import { css } from '@emotion/css';
+import { hostState, notifyHost } from './bridge';
+
+const dark = computed(() => hostState.theme === 'dark');
+const userLabel = computed(() =>
+  hostState.connected
+    ? (hostState.user?.name ?? '未登录')
+    : '独立运行（无主应用）',
+);
+const themeLabel = computed(() => (dark.value ? '深色' : '浅色'));
 
 const shell = css({
   padding: 24,
@@ -14,6 +24,17 @@ const shell = css({
   '&, & *, & *::before, & *::after': {
     boxSizing: 'border-box',
   },
+
+  button: {
+    font: 'inherit',
+    cursor: 'pointer',
+  },
+});
+
+const shellDark = css({
+  borderColor: '#2a4160',
+  background: '#0f1c2e',
+  color: '#e5eefb',
 });
 
 const header = css({
@@ -35,11 +56,20 @@ const badge = css({
   fontWeight: 700,
 });
 
+const badgeDark = css({
+  background: '#1b3350',
+  color: '#8fc3ff',
+});
+
 const title = css({
   margin: '6px 0 0',
   color: '#132238',
   fontSize: 22,
   fontWeight: 800,
+});
+
+const titleDark = css({
+  color: '#e5eefb',
 });
 
 const meta = css({
@@ -48,16 +78,68 @@ const meta = css({
   fontSize: 11.5,
   lineHeight: 1.6,
 });
+
+const metaDark = css({
+  color: '#93a9c4',
+});
+
+const actionButton = css({
+  padding: '6px 10px',
+  border: '1px solid #cfe0f3',
+  borderRadius: 9,
+  background: '#ffffff',
+  color: '#1d4ed8',
+  fontSize: 11.5,
+  fontWeight: 600,
+
+  '&:hover': {
+    borderColor: '#1d4ed8',
+  },
+
+  '&:disabled': {
+    cursor: 'not-allowed',
+    opacity: 0.45,
+  },
+});
+
+const actionButtonDark = css({
+  borderColor: '#2a4160',
+  background: '#13273f',
+  color: '#c7ddf7',
+});
+
+function notify() {
+  notifyHost('客户子应用：客户数据已刷新', 'success');
+}
 </script>
 
 <template>
-  <section :class="shell" data-testid="customers-app">
+  <section
+    :class="dark ? [shell, shellDark] : shell"
+    data-testid="customers-app"
+    :data-theme="hostState.theme"
+  >
     <header :class="header">
       <div>
-        <span :class="badge">Vue 3 子应用 · 客户管理</span>
-        <h2 :class="title">客户管理</h2>
-        <p :class="meta">第二个子应用 · 独立端口 7102 · 独立构建</p>
+        <span :class="dark ? [badge, badgeDark] : badge">
+          Vue 3 子应用 · 客户管理
+        </span>
+        <h2 :class="dark ? [title, titleDark] : title">客户管理</h2>
+        <p :class="dark ? [meta, metaDark] : meta">
+          当前用户：<span data-testid="customers-user">{{ userLabel }}</span>
+          · 主题：<span data-testid="customers-theme">{{ themeLabel }}</span>
+        </p>
       </div>
+
+      <button
+        type="button"
+        :class="dark ? [actionButton, actionButtonDark] : actionButton"
+        :disabled="!hostState.connected"
+        data-testid="customers-notify"
+        @click="notify"
+      >
+        通知主应用
+      </button>
     </header>
 
     <RouterView />
