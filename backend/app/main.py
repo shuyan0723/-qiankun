@@ -9,8 +9,7 @@ from .db import get_connection, init_db
 from .db_admin import router as db_admin_router
 from .auth import (
     AuthUser,
-    DEMO_PASSWORD,
-    DEMO_USERNAME,
+    authenticate,
     issue_token,
     require_auth,
 )
@@ -84,16 +83,12 @@ def health() -> dict[str, str]:
 
 @app.post("/api/auth/login", response_model=LoginResponse)
 def login(payload: LoginRequest) -> LoginResponse:
-    if (
-        payload.username.strip() != DEMO_USERNAME
-        or payload.password != DEMO_PASSWORD
-    ):
+    username = payload.username.strip()
+    user = authenticate(username, payload.password)
+    if user is None:
         raise HTTPException(status_code=401, detail="用户名或密码不正确")
 
-    return LoginResponse(
-        token=issue_token(DEMO_USERNAME),
-        user=AuthUser(id="U-1001", name="王小明", roles=["管理员", "运营"]),
-    )
+    return LoginResponse(token=issue_token(username), user=user)
 
 
 @app.get("/api/auth/me", response_model=AuthUser)

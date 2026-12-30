@@ -11,6 +11,7 @@ import RowsPanel from './database/RowsPanel';
 import SqlPanel from './database/SqlPanel';
 import StructurePanel from './database/StructurePanel';
 import { databaseUi as ui } from './database/styles';
+import { useAppState } from '../stores/appStore';
 
 type Tab = 'rows' | 'structure' | 'sql';
 
@@ -223,6 +224,8 @@ const retryRow = css({
 });
 
 function DatabasePage() {
+  const { user } = useAppState();
+  const isAdmin = user?.roles.includes('管理员') ?? false;
   const [tables, setTables] = useState<TableInfo[]>([]);
   const [tablesLoading, setTablesLoading] = useState(true);
   const [tablesError, setTablesError] = useState<string | null>(null);
@@ -317,13 +320,18 @@ function DatabasePage() {
         <div>
           <h1 className={title}>数据库浏览器</h1>
           <p className={subtitle}>
-            PostgreSQL · public schema · 浏览表数据、查看结构和执行 SQL
+            PostgreSQL · public schema ·{' '}
+            {isAdmin
+              ? '浏览表数据、查看结构和执行 SQL'
+              : '浏览表数据和表结构'}
           </p>
         </div>
       </header>
 
       <div className={warning}>
-        数据库管理页目前没有登录鉴权，支持写操作和任意 SQL。仅用于本地开发，请不要暴露到公网。
+        {isAdmin
+          ? '已登录管理员账号，支持写操作和任意 SQL。仅用于本地开发，请不要暴露到公网。'
+          : '只读账号：可以浏览表数据和表结构，不能新增、编辑、删除行或使用 SQL 控制台。'}
       </div>
 
       <div className={layout}>
@@ -410,19 +418,21 @@ function DatabasePage() {
               >
                 结构
               </button>
-              <button
-                type="button"
-                className={tabClassName('sql')}
-                data-testid="db-tab-sql"
-                onClick={() => setTab('sql')}
-              >
-                SQL
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className={tabClassName('sql')}
+                  data-testid="db-tab-sql"
+                  onClick={() => setTab('sql')}
+                >
+                  SQL
+                </button>
+              )}
             </div>
           </div>
 
           <div className={body}>
-            {tab === 'sql' ? (
+            {tab === 'sql' && isAdmin ? (
               <SqlPanel onDatabaseChanged={handleDatabaseChanged} />
             ) : !selectedTable ? (
               <p className={ui.muted}>
@@ -449,6 +459,7 @@ function DatabasePage() {
               <RowsPanel
                 key={`${structure.name}-${structureVersion}`}
                 table={structure}
+                readOnly={!isAdmin}
                 onRowsChanged={() => void refreshTables()}
               />
             ) : structure && tab === 'structure' ? (

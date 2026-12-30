@@ -4,12 +4,13 @@ from typing import Any, Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 from psycopg.rows import tuple_row
 from pydantic import BaseModel, Field
 
 from .db import get_connection
+from .auth import AuthUser, require_admin
 
 router = APIRouter(prefix="/api/db", tags=["database"])
 
@@ -268,7 +269,11 @@ def get_rows(
 
 
 @router.post("/tables/{table}/rows", response_model=RowResponse)
-def create_row(table: str, payload: ValuesPayload) -> RowResponse:
+def create_row(
+    table: str,
+    payload: ValuesPayload,
+    _user: AuthUser = Depends(require_admin),
+) -> RowResponse:
     with get_connection() as conn:
         structure = _get_structure(conn, table)
         columns = {column.name: column for column in structure.columns}
@@ -315,7 +320,11 @@ def create_row(table: str, payload: ValuesPayload) -> RowResponse:
 
 
 @router.patch("/tables/{table}/rows", response_model=RowResponse)
-def update_row(table: str, payload: UpdatePayload) -> RowResponse:
+def update_row(
+    table: str,
+    payload: UpdatePayload,
+    _user: AuthUser = Depends(require_admin),
+) -> RowResponse:
     with get_connection() as conn:
         structure = _get_structure(conn, table)
         _validate_pk(structure, payload.pk)
@@ -369,7 +378,11 @@ def update_row(table: str, payload: UpdatePayload) -> RowResponse:
 
 
 @router.delete("/tables/{table}/rows", response_model=DeleteResponse)
-def delete_row(table: str, payload: DeletePayload) -> DeleteResponse:
+def delete_row(
+    table: str,
+    payload: DeletePayload,
+    _user: AuthUser = Depends(require_admin),
+) -> DeleteResponse:
     with get_connection() as conn:
         structure = _get_structure(conn, table)
         _validate_pk(structure, payload.pk)
@@ -398,7 +411,10 @@ def delete_row(table: str, payload: DeletePayload) -> DeleteResponse:
 
 
 @router.post("/query", response_model=SqlResult)
-def run_sql(payload: SqlRequest) -> SqlResult:
+def run_sql(
+    payload: SqlRequest,
+    _user: AuthUser = Depends(require_admin),
+) -> SqlResult:
     statement = payload.sql.strip()
     if not statement:
         raise HTTPException(status_code=400, detail="请输入 SQL")

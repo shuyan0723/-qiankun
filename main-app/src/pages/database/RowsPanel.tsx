@@ -101,11 +101,14 @@ const paginationControls = css({
 function RowsPanel({
   table,
   onRowsChanged,
+  readOnly = false,
 }: {
   table: TableStructure;
   onRowsChanged: () => void;
+  readOnly?: boolean;
 }) {
   const canEdit = table.primaryKey.length > 0;
+  const canMutate = canEdit && !readOnly;
   const initialSort = table.primaryKey[0] ?? table.columns[0]?.name ?? null;
   const initialFilterColumn = table.columns[0]?.name ?? '';
 
@@ -211,7 +214,7 @@ function RowsPanel({
   }
 
   async function handleSave(values: RowData) {
-    if (!modal) {
+    if (!modal || readOnly) {
       return;
     }
 
@@ -226,7 +229,7 @@ function RowsPanel({
   }
 
   async function handleDelete(row: RowData) {
-    if (!canEdit) {
+    if (!canMutate) {
       return;
     }
     if (!window.confirm(`确认删除表 ${table.name} 中的这条记录吗？`)) {
@@ -274,18 +277,24 @@ function RowsPanel({
           >
             刷新
           </button>
-          <button
-            type="button"
-            className={`${ui.button} ${ui.primaryButton}`}
-            data-testid="add-row"
-            onClick={() => setModal({ mode: 'create' })}
-          >
-            ＋ 新增行
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className={`${ui.button} ${ui.primaryButton}`}
+              data-testid="add-row"
+              onClick={() => setModal({ mode: 'create' })}
+            >
+              ＋ 新增行
+            </button>
+          )}
         </div>
       </div>
 
-      {!canEdit && (
+      {readOnly ? (
+        <div className={ui.warningBox} data-testid="rows-readonly">
+          只读账号：不能新增、编辑或删除行。
+        </div>
+      ) : !canEdit && (
         <div className={ui.warningBox}>
           该表没有主键：可以新增行，但不能在界面中编辑或删除单行。
         </div>
@@ -417,30 +426,34 @@ function RowsPanel({
                     </td>
                   ))}
                   <td>
-                    <div className={rowActions}>
-                      <button
-                        type="button"
-                        className={`${ui.button} ${smallButton}`}
-                        disabled={!canEdit || mutating}
-                        title={
-                          canEdit ? undefined : '该表没有主键，不能编辑或删除单行'
-                        }
-                        onClick={() => setModal({ mode: 'edit', row })}
-                      >
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        className={`${ui.button} ${ui.dangerButton} ${smallButton}`}
-                        disabled={!canEdit || mutating}
-                        title={
-                          canEdit ? undefined : '该表没有主键，不能编辑或删除单行'
-                        }
-                        onClick={() => void handleDelete(row)}
-                      >
-                        删除
-                      </button>
-                    </div>
+                    {readOnly ? (
+                      <span className={ui.muted}>只读</span>
+                    ) : (
+                      <div className={rowActions}>
+                        <button
+                          type="button"
+                          className={`${ui.button} ${smallButton}`}
+                          disabled={!canEdit || mutating}
+                          title={
+                            canEdit ? undefined : '该表没有主键，不能编辑或删除单行'
+                          }
+                          onClick={() => setModal({ mode: 'edit', row })}
+                        >
+                          编辑
+                        </button>
+                        <button
+                          type="button"
+                          className={`${ui.button} ${ui.dangerButton} ${smallButton}`}
+                          disabled={!canEdit || mutating}
+                          title={
+                            canEdit ? undefined : '该表没有主键，不能编辑或删除单行'
+                          }
+                          onClick={() => void handleDelete(row)}
+                        >
+                          删除
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -502,7 +515,7 @@ function RowsPanel({
         </div>
       </div>
 
-      {modal && (
+      {modal && !readOnly && (
         <RowEditorModal
           mode={modal.mode}
           table={table}

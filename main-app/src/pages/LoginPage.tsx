@@ -273,8 +273,9 @@ function LoginPage() {
         </form>
 
         <p className={hint}>
-          演示账号：<code>{DEMO_USERNAME}</code>，密码：<code>{DEMO_PASSWORD}</code>
-          。登录后可进入订单、客户和数据库浏览器；退出登录会清空会话并卸载当前子应用。
+          管理员：<code>{DEMO_USERNAME}</code> / <code>{DEMO_PASSWORD}</code>；
+          只读账号：<code>reader</code> / <code>123456</code>。只读账号可以查看
+          数据库，但不能新增、编辑、删除行或使用 SQL 控制台。
         </p>
       </section>
     </main>

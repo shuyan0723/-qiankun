@@ -5,13 +5,14 @@ import json
 import os
 import time
 
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 from pydantic import BaseModel
+
+from .db import get_connection
+from .security import verify_password
 
 AUTH_SECRET = os.getenv("AUTH_SECRET", "qiankun-demo-secret")
 TOKEN_TTL_SECONDS = 24 * 60 * 60
-DEMO_USERNAME = "admin"
-DEMO_PASSWORD = "123456"
 
 
 class AuthUser(BaseModel):
@@ -51,6 +52,35 @@ def _decode_token(token: str) -> str | None:
         return None
 
 
+def _to_auth_user(row: dict) -> AuthUser:
+    roles = ["管理员", "运营"] if row["role"] == "admin" else ["只读"]
+    return AuthUser(
+        id=f"U-{row['id']:04d}",
+        name=row["name"],
+        roles=roles,
+    )
+
+
+def _find_user(username: str) -> dict | None:
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT id, username, password_hash, name, role
+            FROM users
+            WHERE username = %s
+            """,
+            (username,),
+        ).fetchone()
+    return row
+
+
+def authenticate(username: str, password: str) -> AuthUser | None:
+    row = _find_user(username)
+    if row is None or not verify_password(password, row["password_hash"]):
+        return None
+    return _to_auth_user(row)
+
+
 def require_auth(authorization: str | None = Header(default=None)) -> AuthUser:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="请先登录")
@@ -59,4 +89,15 @@ def require_auth(authorization: str | None = Header(default=None)) -> AuthUser:
     if username is None:
         raise HTTPException(status_code=401, detail="登录已失效，请重新登录")
 
-    return AuthUser(id="U-1001", name="王小明", roles=["管理员", "运营"])
+    row = _find_user(username)
+    if row is None:
+        raise HTTPException(status_code=401, detail="用户不存在，请重新登录")
+    return _to_auth_user(row)
+
+
+def require_admin(user: AuthUser = Depends(require_auth)) -> AuthUser:
+    if "管理员" not in user.roles:
+        raise HTTPException(
+            status_code=403, detail="只读账号没有执行此操作的权限"
+        )
+    return user

@@ -195,10 +195,10 @@ async function main() {
       })()`);
     };
 
-    const login = async () => {
+    const login = async (username = 'admin', password = '123456') => {
       await page.waitFor('[data-testid="login-page"]');
-      await fill('[data-testid="login-username"]', 'admin');
-      await fill('[data-testid="login-password"]', '123456');
+      await fill('[data-testid="login-username"]', username);
+      await fill('[data-testid="login-password"]', password);
       await page.evaluate(
         `document.querySelector('[data-testid="login-submit"]').click()`,
       );
@@ -375,7 +375,50 @@ async function main() {
     // 10. 重新登录后自动激活子应用能重新挂载
     await login();
     await page.waitFor('[data-testid="customers-app"]');
+    await page.waitFor('[data-testid="customer-list"]');
     assert(true, '退出后重新登录客户子应用可以重新加载');
+
+    // 11. 只读角色：后端拒绝写操作 SQL，数据库界面隐藏写入口
+    await page.evaluate(`document.querySelector('[data-testid="logout"]').click()`);
+    await page.waitFor('[data-testid="login-page"]');
+    await login('reader', '123456');
+    await page.waitFor('[data-testid="customers-app"]');
+    await page.waitFor('[data-testid="customer-list"]');
+    await sleep(200);
+    await page.evaluate(
+      `document.querySelector('[data-testid="nav-database"]').click()`,
+    );
+    await page.waitFor('[data-testid="database-page"]');
+    await page.waitFor('[data-testid="rows-readonly"]', 15000);
+    assert(
+      await page.evaluate(
+        `!document.querySelector('[data-testid="add-row"]') && !document.querySelector('[data-testid="db-tab-sql"]')`,
+      ),
+      '只读角色界面隐藏新增行和 SQL 控制台',
+    );
+    const roleCheck = await page.evaluate(`(async () => {
+      const loginResponse = await fetch('http://localhost:8000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'reader', password: '123456' }),
+      });
+      const loginData = await loginResponse.json();
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + loginData.token,
+      };
+      const tablesResponse = await fetch('http://localhost:8000/api/db/tables', { headers });
+      const queryResponse = await fetch('http://localhost:8000/api/db/query', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ sql: 'SELECT 1', readOnly: true }),
+      });
+      return { tables: tablesResponse.status, query: queryResponse.status };
+    })()`);
+    assert(
+      roleCheck.tables === 200 && roleCheck.query === 403,
+      '只读角色可以读取表列表但不能执行 SQL 控制台',
+    );
 
     if (errors.length) {
       throw new Error(`控制台出现错误:\n${errors.join('\n')}`);

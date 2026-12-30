@@ -17,7 +17,7 @@
 7. 样式全部由 Emotion CSS-in-JS 维护；JS 沙箱开启，`styleIsolation: false`。
 8. 加载超时 15 秒，全局用 `addErrorHandler` 记录子应用错误。
 9. 第二个 Vue 子应用「客户管理」运行在 7102，从 `/customers` 加载，可与订单子应用来回切换，也能独立访问。
-10. 主应用提供演示登录页、退出登录和路由守卫：登录调用后端 `/api/auth/login` 校验并获取 token，token 保存在 `localStorage`；未登录访问业务路由会跳到 `/login`，登录后回到原地址。账号仍写死为演示账号。
+10. 主应用提供演示登录页、退出登录和路由守卫：登录调用后端 `/api/auth/login` 校验数据库用户并获取 token，token 保存在 `localStorage`；未登录访问业务路由会跳到 `/login`，登录后回到原地址。演示用户有管理员 `admin / 123456` 和只读账号 `reader / 123456`，密码以 PBKDF2 哈希保存在 `users` 表。
 11. 订单子应用使用 `loadMicroApp` 手动加载；客户子应用使用 `registerMicroApps + start` 自动激活，并保留加载失败重试。
 12. 退出登录时订单子应用用 `unloadMicroApp`、客户子应用用 `unloadApplication` 清理缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
 13. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
@@ -26,7 +26,7 @@
 
 > 数据库浏览器支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网；它的后端接口已要求演示登录 token，但不是生产级权限系统。
 >
-> 演示登录账号写死为 `admin / 123456`，后端用 `AUTH_SECRET` 签发 HMAC token；没有用户表、角色系统和刷新机制，不要把这种登录当作生产环境的权限边界。
+> 演示用户由初始化脚本写入 `users` 表（`admin / 123456` 管理员、`reader / 123456` 只读），后端用 `AUTH_SECRET` 签发 HMAC token；没有注册/改密界面和刷新机制，不要把这种登录当作生产环境的权限边界。
 
 ## 环境要求
 
@@ -114,14 +114,16 @@ pnpm dev
 - 「结构」页显示列类型、可空、默认值、主键和自增信息；
 - 「SQL」页默认只读；取消「只读模式」后可以执行写操作；
 - 每次增删改或执行写 SQL 后，表列表和结构会刷新。
+- 管理员可以新增/编辑/删除行和使用 SQL 控制台；只读账号只能浏览表数据和结构，写接口返回 403。
 
-目前数据库里有三张表：
+目前数据库里有四张表：
 
 | 表 | 说明 |
 | --- | --- |
 | `orders` | 订单，供 Vue 子应用的订单接口使用 |
 | `customers` | 客户示例数据 |
 | `products` | 商品示例数据 |
+| `users` | 演示登录用户、PBKDF2 密码哈希和角色 |
 
 ### 客户子应用
 
@@ -158,6 +160,7 @@ pnpm dev
 backend/
   app/main.py               FastAPI 应用、订单接口、CORS
   app/auth.py               演示登录、HMAC token 签发与校验
+  app/security.py           密码 PBKDF2 哈希与校验
   app/db.py                 PostgreSQL 连接、建表、演示数据
   app/db_admin.py           数据库浏览器 API（元数据、行、SQL）
   requirements.txt
@@ -206,17 +209,17 @@ docker-compose.yml          PostgreSQL 开发数据库
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查 |
-| POST | `/api/auth/login` | 演示登录，校验 `admin / 123456` 并返回 token |
+| POST | `/api/auth/login` | 演示登录，校验数据库 `users` 表并返回 token |
 | GET | `/api/auth/me` | 携带 Bearer token 获取当前演示用户 |
 | GET | `/api/orders` | 订单列表（来自 PostgreSQL，需要 Bearer token） |
 | GET | `/api/orders/{order_id}` | 订单详情（需要 Bearer token） |
 | GET | `/api/db/tables` | 表列表和行数（需要 Bearer token） |
 | GET | `/api/db/tables/{table}/structure` | 表结构（需要 Bearer token） |
 | GET | `/api/db/tables/{table}/rows` | 行数据，支持分页、排序、筛选（需要 Bearer token） |
-| POST | `/api/db/tables/{table}/rows` | 新增行（需要 Bearer token） |
-| PATCH | `/api/db/tables/{table}/rows` | 按主键更新行（需要 Bearer token） |
-| DELETE | `/api/db/tables/{table}/rows` | 按主键删除行（需要 Bearer token） |
-| POST | `/api/db/query` | 执行 SQL，`readOnly` 默认 true（需要 Bearer token） |
+| POST | `/api/db/tables/{table}/rows` | 新增行（需要管理员 token） |
+| PATCH | `/api/db/tables/{table}/rows` | 按主键更新行（需要管理员 token） |
+| DELETE | `/api/db/tables/{table}/rows` | 按主键删除行（需要管理员 token） |
+| POST | `/api/db/query` | 执行 SQL，`readOnly` 默认 true（需要管理员 token） |
 
 ## E2E 检查
 
@@ -226,7 +229,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、只读角色限制、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 
@@ -247,7 +250,7 @@ pnpm build
 
 ## 下一步
 
-接入真实用户体系与权限系统：把演示账号移到数据库用户表，密码用哈希存储，区分管理员和只读角色，并限制数据库写操作与 SQL 控制台。
+增加管理员用户管理功能：提供用户列表、新增用户、重置密码和分配角色的接口与页面，并补充 token 刷新/过期处理。
 
 ## 知识库
 
