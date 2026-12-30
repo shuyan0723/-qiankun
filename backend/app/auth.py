@@ -18,6 +18,7 @@ REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60
 
 class AuthUser(BaseModel):
     id: str
+    username: str
     name: str
     roles: list[str]
 
@@ -71,6 +72,7 @@ def _to_auth_user(row: dict) -> AuthUser:
     roles = ["管理员", "运营"] if row["role"] == "admin" else ["只读"]
     return AuthUser(
         id=f"U-{row['id']:04d}",
+        username=row["username"],
         name=row["name"],
         roles=roles,
     )
@@ -80,7 +82,7 @@ def _find_user(username: str) -> dict | None:
     with get_connection() as conn:
         row = conn.execute(
             """
-            SELECT id, username, password_hash, name, role
+            SELECT id, username, password_hash, name, role, active
             FROM users
             WHERE username = %s
             """,
@@ -91,7 +93,11 @@ def _find_user(username: str) -> dict | None:
 
 def authenticate(username: str, password: str) -> AuthUser | None:
     row = _find_user(username)
-    if row is None or not verify_password(password, row["password_hash"]):
+    if (
+        row is None
+        or not row["active"]
+        or not verify_password(password, row["password_hash"])
+    ):
         return None
     return _to_auth_user(row)
 
@@ -109,6 +115,8 @@ def require_auth(authorization: str | None = Header(default=None)) -> AuthUser:
     row = _find_user(username)
     if row is None:
         raise HTTPException(status_code=401, detail="用户不存在，请重新登录")
+    if not row["active"]:
+        raise HTTPException(status_code=401, detail="账号已被禁用，请联系管理员")
     return _to_auth_user(row)
 
 
@@ -127,7 +135,7 @@ def refresh_tokens(
     if username is None:
         return None
     row = _find_user(username)
-    if row is None:
+    if row is None or not row["active"]:
         return None
     return (
         issue_token(username),

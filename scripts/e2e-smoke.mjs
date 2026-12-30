@@ -269,6 +269,56 @@ async function main() {
       await page.evaluate(`Boolean(document.querySelector('[data-testid="user-row-reader"]'))`),
       '管理员用户管理页可以加载用户列表',
     );
+    const usersApiCheck = await page.evaluate(`(async () => {
+      const session = JSON.parse(localStorage.getItem('qiankun-auth') || 'null');
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token };
+      const list = await (await fetch('http://localhost:8000/api/users', { headers })).json();
+      const admin = list.find((item) => item.username === 'admin');
+      const reader = list.find((item) => item.username === 'reader');
+      const username = 'e2e_' + Date.now();
+      const createRes = await fetch('http://localhost:8000/api/users', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ username, name: '临时用户', password: 'abcdef', role: 'readonly' }),
+      });
+      const created = await createRes.json();
+      const nameRes = await fetch('http://localhost:8000/api/users/' + created.id + '/name', {
+        method: 'PATCH', headers, body: JSON.stringify({ name: '临时用户2' }),
+      });
+      const activeRes = await fetch('http://localhost:8000/api/users/' + created.id + '/active', {
+        method: 'PATCH', headers, body: JSON.stringify({ active: false }),
+      });
+      const disableAdminRes = await fetch('http://localhost:8000/api/users/' + admin.id + '/active', {
+        method: 'PATCH', headers, body: JSON.stringify({ active: false }),
+      });
+      const deleteRes = await fetch('http://localhost:8000/api/users/' + created.id, {
+        method: 'DELETE', headers,
+      });
+      const readerResetRes = await fetch('http://localhost:8000/api/users/' + reader.id + '/password', {
+        method: 'PATCH', headers, body: JSON.stringify({ password: '123456' }),
+      });
+      const logs = await (await fetch('http://localhost:8000/api/audit-logs?limit=50', { headers })).json();
+      const actions = new Set(logs.map((item) => item.action));
+      return {
+        create: createRes.status,
+        name: nameRes.status,
+        active: activeRes.status,
+        disableAdmin: disableAdminRes.status,
+        remove: deleteRes.status,
+        readerReset: readerResetRes.status,
+        auditOk: ['create_user', 'update_name', 'update_active', 'delete_user', 'reset_password'].every((action) => actions.has(action)),
+      };
+    })()`);
+    assert(
+      usersApiCheck.create === 200 &&
+        usersApiCheck.name === 200 &&
+        usersApiCheck.active === 200 &&
+        usersApiCheck.disableAdmin === 400 &&
+        usersApiCheck.remove === 200 &&
+        usersApiCheck.readerReset === 200 &&
+        usersApiCheck.auditOk,
+      '用户改名、禁用、删除、重置密码、最后管理员保护和审计日志正常',
+    );
     await page.evaluate(
       `document.querySelector('[data-testid="nav-orders"]').click()`,
     );

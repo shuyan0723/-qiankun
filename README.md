@@ -25,6 +25,7 @@
 15. 后端 `/api/orders` 和 `/api/db/*` 都需要登录后的 Bearer token；主应用登录后把 token 同步到共享 cookie，独立打开 7101 的订单子应用也会带 token 请求订单接口。
 16. 管理员在 `/users` 用户管理页可以查看用户列表、新增用户、重置密码和分配管理员/只读角色；只读账号看不到该入口，接口也要求管理员 token。
 17. access token 有效期 1 小时，refresh token 有效期 7 天；主应用的数据库/用户接口遇到 401 会自动用 refresh token 换新 token 后重试，刷新失败则退出登录。
+18. 管理员可以修改用户姓名、禁用/启用和删除用户，且不允许移除最后一个启用的管理员；登录、登录失败和用户管理操作会写入 `audit_logs` 表，并在用户管理页展示最近日志。
 
 > 数据库浏览器支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网；它的后端接口已要求演示登录 token，但不是生产级权限系统。
 >
@@ -126,6 +127,7 @@ pnpm dev
 | `customers` | 客户示例数据 |
 | `products` | 商品示例数据 |
 | `users` | 演示登录用户、PBKDF2 密码哈希和角色 |
+| `audit_logs` | 登录和用户操作审计日志 |
 
 ### 客户子应用
 
@@ -164,6 +166,7 @@ backend/
   app/auth.py               演示登录、HMAC token 签发与校验
   app/security.py           密码 PBKDF2 哈希与校验
   app/users.py              管理员用户管理 API
+  app/audit.py              审计日志写入与查询 API
   app/db.py                 PostgreSQL 连接、建表、演示数据
   app/db_admin.py           数据库浏览器 API（元数据、行、SQL）
   requirements.txt
@@ -221,6 +224,10 @@ docker-compose.yml          PostgreSQL 开发数据库
 | POST | `/api/users` | 新增用户（需要管理员 token） |
 | PATCH | `/api/users/{id}/role` | 修改用户角色（需要管理员 token） |
 | PATCH | `/api/users/{id}/password` | 重置用户密码（需要管理员 token） |
+| PATCH | `/api/users/{id}/name` | 修改用户姓名（需要管理员 token） |
+| PATCH | `/api/users/{id}/active` | 禁用/启用用户（需要管理员 token，保留最后一个启用的管理员） |
+| DELETE | `/api/users/{id}` | 删除用户（需要管理员 token，保留最后一个启用的管理员） |
+| GET | `/api/audit-logs` | 查询最近审计日志（需要管理员 token） |
 | GET | `/api/orders` | 订单列表（来自 PostgreSQL，需要 Bearer token） |
 | GET | `/api/orders/{order_id}` | 订单详情（需要 Bearer token） |
 | GET | `/api/db/tables` | 表列表和行数（需要 Bearer token） |
@@ -239,7 +246,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、只读角色限制、用户管理页、refresh token 刷新、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、只读角色限制、用户管理页、refresh token 刷新、用户改名/禁用/删除及审计日志、最后管理员保护、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 
@@ -260,7 +267,7 @@ pnpm build
 
 ## 下一步
 
-补充用户管理能力：支持禁用/删除用户、修改姓名、避免移除最后一个管理员，并增加登录和用户操作审计日志。
+把 `pnpm build` 和 `pnpm e2e` 接入 CI（GitHub Actions），并补一份可重复执行的生产部署脚本。
 
 ## 知识库
 

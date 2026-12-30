@@ -16,6 +16,7 @@ from .auth import (
     refresh_tokens,
     require_auth,
 )
+from .audit import log_audit, router as audit_router
 
 OrderStatus = Literal["待发货", "已完成", "已取消"]
 
@@ -78,6 +79,7 @@ app.add_middleware(
 
 app.include_router(db_admin_router, dependencies=[Depends(require_auth)])
 app.include_router(users_router)
+app.include_router(audit_router)
 
 
 def _to_order(row: dict) -> Order:
@@ -101,8 +103,10 @@ def login(payload: LoginRequest) -> LoginResponse:
     username = payload.username.strip()
     user = authenticate(username, payload.password)
     if user is None:
+        log_audit(username, "login_failed")
         raise HTTPException(status_code=401, detail="用户名或密码不正确")
 
+    log_audit(username, "login_success")
     return LoginResponse(
         token=issue_token(username),
         refreshToken=issue_refresh_token(username),

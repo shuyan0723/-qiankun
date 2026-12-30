@@ -7,6 +7,7 @@ export type ManagedUser = {
   username: string;
   name: string;
   role: UserRole;
+  active: boolean;
 };
 
 export type CreateUserPayload = {
@@ -14,6 +15,15 @@ export type CreateUserPayload = {
   name: string;
   password: string;
   role: UserRole;
+};
+
+export type AuditLog = {
+  id: number;
+  actor: string;
+  action: string;
+  target: string;
+  detail: string | null;
+  createdAt: string;
 };
 
 const API_BASE = (
@@ -99,4 +109,28 @@ export function resetUserPassword(id: number, password: string) {
     method: 'PATCH',
     body: JSON.stringify({ password }),
   });
+}
+
+export function updateUserName(id: number, name: string) {
+  return request<ManagedUser>(`/api/users/${id}/name`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function updateUserActive(id: number, active: boolean) {
+  return request<ManagedUser>(`/api/users/${id}/active`, {
+    method: 'PATCH',
+    body: JSON.stringify({ active }),
+  });
+}
+
+export function deleteUser(id: number) {
+  return request<{ deleted: number }>(`/api/users/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchAuditLogs(limit = 30) {
+  return request<AuditLog[]>(`/api/audit-logs?limit=${limit}`);
 }

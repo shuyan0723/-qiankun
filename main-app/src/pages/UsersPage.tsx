@@ -2,16 +2,27 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { css } from '@emotion/css';
 import {
   createUser,
+  deleteUser,
+  fetchAuditLogs,
   fetchUsers,
   resetUserPassword,
+  updateUserActive,
+  updateUserName,
   updateUserRole,
+  type AuditLog,
   type ManagedUser,
   type UserRole,
 } from '../api/users';
 
-const roleLabel: Record<UserRole, string> = {
-  admin: '管理员',
-  readonly: '只读',
+const actionLabel: Record<string, string> = {
+  login_success: '登录成功',
+  login_failed: '登录失败',
+  create_user: '新增用户',
+  update_role: '修改角色',
+  reset_password: '重置密码',
+  update_name: '修改姓名',
+  update_active: '启用/禁用用户',
+  delete_user: '删除用户',
 };
 
 const page = css({
@@ -182,6 +193,13 @@ const resetPanel = css({
   fontSize: 12,
 });
 
+const sectionTitle = css({
+  margin: '0 0 12px',
+  color: '#111827',
+  fontSize: 16,
+  fontWeight: 800,
+});
+
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -201,6 +219,10 @@ function UsersPage() {
   });
   const [resetTarget, setResetTarget] = useState<ManagedUser | null>(null);
   const [resetPassword, setResetPassword] = useState('');
+  const [nameTarget, setNameTarget] = useState<ManagedUser | null>(null);
+  const [newName, setNewName] = useState('');
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [auditError, setAuditError] = useState<string | null>(null);
 
   async function loadUsers() {
     setLoading(true);
@@ -214,8 +236,18 @@ function UsersPage() {
     }
   }
 
+  async function loadAuditLogs() {
+    try {
+      setAuditLogs(await fetchAuditLogs());
+      setAuditError(null);
+    } catch (logError) {
+      setAuditError(getErrorMessage(logError));
+    }
+  }
+
   useEffect(() => {
     void loadUsers();
+    void loadAuditLogs();
   }, []);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -228,6 +260,7 @@ function UsersPage() {
       setUsers((current) => [...current, created]);
       setNewUser({ username: '', name: '', password: '', role: 'readonly' });
       setStatusMessage(`已创建用户 ${created.username}`);
+      void loadAuditLogs();
     } catch (createError) {
       setActionError(getErrorMessage(createError));
     } finally {
@@ -245,6 +278,7 @@ function UsersPage() {
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
       setStatusMessage(`已更新 ${updated.username} 的角色`);
+      void loadAuditLogs();
     } catch (roleError) {
       setActionError(getErrorMessage(roleError));
     } finally {
@@ -265,8 +299,76 @@ function UsersPage() {
       setStatusMessage(`已重置 ${resetTarget.username} 的密码`);
       setResetTarget(null);
       setResetPassword('');
+      void loadAuditLogs();
     } catch (resetError) {
       setActionError(getErrorMessage(resetError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleNameSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!nameTarget) {
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await updateUserName(nameTarget.id, newName);
+      setUsers((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setStatusMessage(`已修改 ${updated.username} 的姓名`);
+      setNameTarget(null);
+      setNewName('');
+      void loadAuditLogs();
+    } catch (nameError) {
+      setActionError(getErrorMessage(nameError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleActiveChange(user: ManagedUser, active: boolean) {
+    setBusy(true);
+    setActionError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await updateUserActive(user.id, active);
+      setUsers((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setStatusMessage(`已${active ? '启用' : '禁用'}用户 ${updated.username}`);
+      void loadAuditLogs();
+    } catch (activeError) {
+      setActionError(getErrorMessage(activeError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete(user: ManagedUser) {
+    if (!window.confirm(`确认删除用户 ${user.username} 吗？`)) {
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setStatusMessage(null);
+    try {
+      await deleteUser(user.id);
+      setUsers((current) => current.filter((item) => item.id !== user.id));
+      setStatusMessage(`已删除用户 ${user.username}`);
+      if (resetTarget?.id === user.id) {
+        setResetTarget(null);
+      }
+      if (nameTarget?.id === user.id) {
+        setNameTarget(null);
+      }
+      void loadAuditLogs();
+    } catch (deleteError) {
+      setActionError(getErrorMessage(deleteError));
     } finally {
       setBusy(false);
     }
@@ -277,7 +379,7 @@ function UsersPage() {
       <header>
         <h1 className={title}>用户管理</h1>
         <p className={subtitle}>
-          管理演示用户、角色和密码；所有接口都需要管理员 token。
+          管理演示用户、角色、状态和密码；所有接口都需要管理员 token。
         </p>
       </header>
 
@@ -360,6 +462,7 @@ function UsersPage() {
                   <th>用户名</th>
                   <th>姓名</th>
                   <th>角色</th>
+                  <th>状态</th>
                   <th>操作</th>
                 </tr>
               </thead>
@@ -385,9 +488,23 @@ function UsersPage() {
                         <option value="readonly">只读</option>
                       </select>
                     </td>
+                    <td>{user.active ? '启用' : '已禁用'}</td>
                     <td>
                       <div className={rowActions}>
-                        <span>{roleLabel[user.role]}</span>
+                        <button
+                          type="button"
+                          className={button}
+                          data-testid={`user-name-${user.username}`}
+                          disabled={busy}
+                          onClick={() => {
+                            setNameTarget(user);
+                            setNewName(user.name);
+                            setActionError(null);
+                            setStatusMessage(null);
+                          }}
+                        >
+                          改名
+                        </button>
                         <button
                           type="button"
                           className={button}
@@ -401,6 +518,26 @@ function UsersPage() {
                           }}
                         >
                           重置密码
+                        </button>
+                        <button
+                          type="button"
+                          className={button}
+                          data-testid={`user-active-${user.username}`}
+                          disabled={busy}
+                          onClick={() =>
+                            void handleActiveChange(user, !user.active)
+                          }
+                        >
+                          {user.active ? '禁用' : '启用'}
+                        </button>
+                        <button
+                          type="button"
+                          className={button}
+                          data-testid={`user-delete-${user.username}`}
+                          disabled={busy}
+                          onClick={() => void handleDelete(user)}
+                        >
+                          删除
                         </button>
                       </div>
                     </td>
@@ -439,6 +576,66 @@ function UsersPage() {
               取消
             </button>
           </form>
+        )}
+
+        {nameTarget && (
+          <form className={resetPanel} onSubmit={handleNameSubmit}>
+            <span>修改 {nameTarget.username} 的姓名</span>
+            <input
+              className={input}
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              data-testid="name-input"
+            />
+            <button
+              type="submit"
+              className={`${button} ${primaryButton}`}
+              data-testid="name-submit"
+              disabled={busy}
+            >
+              确认
+            </button>
+            <button
+              type="button"
+              className={button}
+              onClick={() => setNameTarget(null)}
+              disabled={busy}
+            >
+              取消
+            </button>
+          </form>
+        )}
+      </div>
+
+      <div className={card}>
+        <h2 className={sectionTitle}>最近审计日志</h2>
+        {auditError && <div className={errorBox}>{auditError}</div>}
+        {!auditError && auditLogs.length === 0 && <p>暂无审计日志</p>}
+        {!auditError && auditLogs.length > 0 && (
+          <div className={tableWrap}>
+            <table className={table} data-testid="audit-logs">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>操作人</th>
+                  <th>操作</th>
+                  <th>目标</th>
+                  <th>详情</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td>{log.createdAt}</td>
+                    <td>{log.actor}</td>
+                    <td>{actionLabel[log.action] ?? log.action}</td>
+                    <td>{log.target}</td>
+                    <td>{log.detail ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </section>
