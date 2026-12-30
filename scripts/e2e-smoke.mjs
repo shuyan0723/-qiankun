@@ -246,6 +246,29 @@ async function main() {
       await page.waitFor('[data-testid="db-table-orders"]', 15000),
       '数据库接口携带 token 可以加载表列表',
     );
+    const refreshStatus = await page.evaluate(`(async () => {
+      const session = JSON.parse(localStorage.getItem('qiankun-auth') || 'null');
+      if (!session?.refreshToken) return 0;
+      const response = await fetch('http://localhost:8000/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
+      const data = await response.json();
+      return response.ok && typeof data.token === 'string' && typeof data.refreshToken === 'string'
+        ? 200
+        : response.status;
+    })()`);
+    assert(refreshStatus === 200, 'refresh token 可以换取新 token');
+    await page.evaluate(
+      `document.querySelector('[data-testid="nav-users"]').click()`,
+    );
+    await page.waitFor('[data-testid="users-page"]');
+    await page.waitFor('[data-testid="users-table"]');
+    assert(
+      await page.evaluate(`Boolean(document.querySelector('[data-testid="user-row-reader"]'))`),
+      '管理员用户管理页可以加载用户列表',
+    );
     await page.evaluate(
       `document.querySelector('[data-testid="nav-orders"]').click()`,
     );
@@ -395,6 +418,10 @@ async function main() {
         `!document.querySelector('[data-testid="add-row"]') && !document.querySelector('[data-testid="db-tab-sql"]')`,
       ),
       '只读角色界面隐藏新增行和 SQL 控制台',
+    );
+    assert(
+      await page.evaluate(`!document.querySelector('[data-testid="nav-users"]')`),
+      '只读角色不显示用户管理入口',
     );
     const roleCheck = await page.evaluate(`(async () => {
       const loginResponse = await fetch('http://localhost:8000/api/auth/login', {

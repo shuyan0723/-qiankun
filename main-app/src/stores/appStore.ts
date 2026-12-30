@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { loginRequest } from '../api/auth';
+import { loginRequest, refreshRequest } from '../api/auth';
 
 export type Theme = 'light' | 'dark';
 export type NoticeType = 'success' | 'error' | 'info';
@@ -19,6 +19,7 @@ export type Notice = {
 export type AppState = {
   user: User | null;
   token: string | null;
+  refreshToken: string | null;
   theme: Theme;
   notices: Notice[];
 };
@@ -29,6 +30,7 @@ const TOKEN_COOKIE_KEY = 'qiankun-auth-token';
 
 type AuthSession = {
   token: string;
+  refreshToken: string;
   user: User;
 };
 
@@ -63,6 +65,7 @@ function readSession(): AuthSession | null {
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
     if (
       typeof parsed?.token !== 'string' ||
+      typeof parsed.refreshToken !== 'string' ||
       !parsed.user ||
       typeof parsed.user.id !== 'string' ||
       typeof parsed.user.name !== 'string' ||
@@ -70,7 +73,11 @@ function readSession(): AuthSession | null {
     ) {
       return null;
     }
-    return { token: parsed.token, user: parsed.user as User };
+    return {
+      token: parsed.token,
+      refreshToken: parsed.refreshToken,
+      user: parsed.user as User,
+    };
   } catch {
     return null;
   }
@@ -108,6 +115,7 @@ storeTokenCookie(initialSession?.token ?? null);
 const initialState: AppState = {
   user: initialSession?.user ?? null,
   token: initialSession?.token ?? null,
+  refreshToken: initialSession?.refreshToken ?? null,
   theme: readStoredTheme(),
   notices: [],
 };
@@ -160,7 +168,11 @@ export async function login(
   try {
     const session = await loginRequest(normalized, password);
     storeSession(session);
-    setState({ user: session.user, token: session.token });
+    setState({
+      user: session.user,
+      token: session.token,
+      refreshToken: session.refreshToken,
+    });
     return { ok: true };
   } catch (error) {
     return {
@@ -172,7 +184,39 @@ export async function login(
 
 export function logout() {
   storeSession(null);
-  setState({ user: null, token: null });
+  setState({ user: null, token: null, refreshToken: null });
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+
+export function refreshAuth(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = performRefresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+async function performRefresh(): Promise<string | null> {
+  const currentRefreshToken = state.refreshToken;
+  if (!currentRefreshToken) {
+    logout();
+    return null;
+  }
+  try {
+    const session = await refreshRequest(currentRefreshToken);
+    storeSession(session);
+    setState({
+      user: session.user,
+      token: session.token,
+      refreshToken: session.refreshToken,
+    });
+    return session.token;
+  } catch {
+    logout();
+    return null;
+  }
 }
 
 let nextNoticeId = 0;

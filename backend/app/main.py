@@ -7,10 +7,13 @@ from pydantic import BaseModel
 
 from .db import get_connection, init_db
 from .db_admin import router as db_admin_router
+from .users import router as users_router
 from .auth import (
     AuthUser,
     authenticate,
+    issue_refresh_token,
     issue_token,
+    refresh_tokens,
     require_auth,
 )
 
@@ -33,6 +36,17 @@ class LoginRequest(BaseModel):
 
 class LoginResponse(BaseModel):
     token: str
+    refreshToken: str
+    user: AuthUser
+
+
+class RefreshRequest(BaseModel):
+    refreshToken: str
+
+
+class RefreshResponse(BaseModel):
+    token: str
+    refreshToken: str
     user: AuthUser
 
 
@@ -63,6 +77,7 @@ app.add_middleware(
 )
 
 app.include_router(db_admin_router, dependencies=[Depends(require_auth)])
+app.include_router(users_router)
 
 
 def _to_order(row: dict) -> Order:
@@ -88,7 +103,24 @@ def login(payload: LoginRequest) -> LoginResponse:
     if user is None:
         raise HTTPException(status_code=401, detail="用户名或密码不正确")
 
-    return LoginResponse(token=issue_token(username), user=user)
+    return LoginResponse(
+        token=issue_token(username),
+        refreshToken=issue_refresh_token(username),
+        user=user,
+    )
+
+
+@app.post("/api/auth/refresh", response_model=RefreshResponse)
+def refresh(payload: RefreshRequest) -> RefreshResponse:
+    tokens = refresh_tokens(payload.refreshToken)
+    if tokens is None:
+        raise HTTPException(status_code=401, detail="刷新凭证已失效，请重新登录")
+    token, refresh_token, user = tokens
+    return RefreshResponse(
+        token=token,
+        refreshToken=refresh_token,
+        user=user,
+    )
 
 
 @app.get("/api/auth/me", response_model=AuthUser)

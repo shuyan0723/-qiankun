@@ -12,7 +12,8 @@ from .db import get_connection
 from .security import verify_password
 
 AUTH_SECRET = os.getenv("AUTH_SECRET", "qiankun-demo-secret")
-TOKEN_TTL_SECONDS = 24 * 60 * 60
+ACCESS_TOKEN_TTL_SECONDS = 60 * 60
+REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
 class AuthUser(BaseModel):
@@ -21,9 +22,13 @@ class AuthUser(BaseModel):
     roles: list[str]
 
 
-def issue_token(username: str) -> str:
+def _create_token(username: str, token_type: str, ttl_seconds: int) -> str:
     payload = json.dumps(
-        {"sub": username, "exp": int(time.time()) + TOKEN_TTL_SECONDS},
+        {
+            "sub": username,
+            "exp": int(time.time()) + ttl_seconds,
+            "typ": token_type,
+        },
         separators=(",", ":"),
     ).encode()
     body = base64.urlsafe_b64encode(payload).decode().rstrip("=")
@@ -33,7 +38,15 @@ def issue_token(username: str) -> str:
     return f"{body}.{signature}"
 
 
-def _decode_token(token: str) -> str | None:
+def issue_token(username: str) -> str:
+    return _create_token(username, "access", ACCESS_TOKEN_TTL_SECONDS)
+
+
+def issue_refresh_token(username: str) -> str:
+    return _create_token(username, "refresh", REFRESH_TOKEN_TTL_SECONDS)
+
+
+def _decode_token(token: str, expected_type: str) -> str | None:
     try:
         body, signature = token.split(".", 1)
         expected = hmac.new(
@@ -45,6 +58,8 @@ def _decode_token(token: str) -> str | None:
             base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
         )
         if int(payload.get("exp", 0)) < time.time():
+            return None
+        if payload.get("typ") != expected_type:
             return None
         username = payload.get("sub")
         return username if isinstance(username, str) else None
@@ -85,7 +100,9 @@ def require_auth(authorization: str | None = Header(default=None)) -> AuthUser:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="请先登录")
 
-    username = _decode_token(authorization.split(" ", 1)[1].strip())
+    username = _decode_token(
+        authorization.split(" ", 1)[1].strip(), "access"
+    )
     if username is None:
         raise HTTPException(status_code=401, detail="登录已失效，请重新登录")
 
@@ -101,3 +118,19 @@ def require_admin(user: AuthUser = Depends(require_auth)) -> AuthUser:
             status_code=403, detail="只读账号没有执行此操作的权限"
         )
     return user
+
+
+def refresh_tokens(
+    refresh_token: str,
+) -> tuple[str, str, AuthUser] | None:
+    username = _decode_token(refresh_token, "refresh")
+    if username is None:
+        return None
+    row = _find_user(username)
+    if row is None:
+        return None
+    return (
+        issue_token(username),
+        issue_refresh_token(username),
+        _to_auth_user(row),
+    )

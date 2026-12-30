@@ -1,6 +1,6 @@
 # qiankun 微前端项目：React 主应用 + Vue 3 子应用
 
-当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览、Nginx 部署验证 + E2E 冒烟脚本**。
+当前进度：**用户体系与权限（登录、角色、用户管理、token 刷新）+ React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览、Nginx 部署验证 + E2E 冒烟脚本**。
 
 ## 当前功能
 
@@ -17,16 +17,18 @@
 7. 样式全部由 Emotion CSS-in-JS 维护；JS 沙箱开启，`styleIsolation: false`。
 8. 加载超时 15 秒，全局用 `addErrorHandler` 记录子应用错误。
 9. 第二个 Vue 子应用「客户管理」运行在 7102，从 `/customers` 加载，可与订单子应用来回切换，也能独立访问。
-10. 主应用提供演示登录页、退出登录和路由守卫：登录调用后端 `/api/auth/login` 校验数据库用户并获取 token，token 保存在 `localStorage`；未登录访问业务路由会跳到 `/login`，登录后回到原地址。演示用户有管理员 `admin / 123456` 和只读账号 `reader / 123456`，密码以 PBKDF2 哈希保存在 `users` 表。
+10. 主应用提供演示登录页、退出登录和路由守卫：登录调用后端 `/api/auth/login` 校验数据库用户并获取 token 和 refreshToken，会话保存在 `localStorage`；未登录访问业务路由会跳到 `/login`，登录后回到原地址。演示用户有管理员 `admin / 123456` 和只读账号 `reader / 123456`，密码以 PBKDF2 哈希保存在 `users` 表。
 11. 订单子应用使用 `loadMicroApp` 手动加载；客户子应用使用 `registerMicroApps + start` 自动激活，并保留加载失败重试。
 12. 退出登录时订单子应用用 `unloadMicroApp`、客户子应用用 `unloadApplication` 清理缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
 13. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
 14. 通过 qiankun 自定义 `fetch` 给子应用入口和模块请求附加 `Authorization: Bearer <token>`；演示登录 token 存在主应用 store 中，Nginx 示例已允许 Authorization 预检。
 15. 后端 `/api/orders` 和 `/api/db/*` 都需要登录后的 Bearer token；主应用登录后把 token 同步到共享 cookie，独立打开 7101 的订单子应用也会带 token 请求订单接口。
+16. 管理员在 `/users` 用户管理页可以查看用户列表、新增用户、重置密码和分配管理员/只读角色；只读账号看不到该入口，接口也要求管理员 token。
+17. access token 有效期 1 小时，refresh token 有效期 7 天；主应用的数据库/用户接口遇到 401 会自动用 refresh token 换新 token 后重试，刷新失败则退出登录。
 
 > 数据库浏览器支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网；它的后端接口已要求演示登录 token，但不是生产级权限系统。
 >
-> 演示用户由初始化脚本写入 `users` 表（`admin / 123456` 管理员、`reader / 123456` 只读），后端用 `AUTH_SECRET` 签发 HMAC token；没有注册/改密界面和刷新机制，不要把这种登录当作生产环境的权限边界。
+> 演示用户由初始化脚本写入 `users` 表（`admin / 123456` 管理员、`reader / 123456` 只读），后端用 `AUTH_SECRET` 签发 HMAC token；没有自助注册入口，管理员可以在用户管理页重置密码和调整角色。不要把这种演示权限当作生产环境的权限边界。
 
 ## 环境要求
 
@@ -161,6 +163,7 @@ backend/
   app/main.py               FastAPI 应用、订单接口、CORS
   app/auth.py               演示登录、HMAC token 签发与校验
   app/security.py           密码 PBKDF2 哈希与校验
+  app/users.py              管理员用户管理 API
   app/db.py                 PostgreSQL 连接、建表、演示数据
   app/db_admin.py           数据库浏览器 API（元数据、行、SQL）
   requirements.txt
@@ -169,7 +172,8 @@ backend/
 main-app/src/
   App.tsx                   壳、侧边栏、路由、主题、通知
   pages/HomePage.tsx
-  pages/LoginPage.tsx       模拟登录页（账号写死、localStorage 会话）
+  pages/LoginPage.tsx       登录页（后端校验、localStorage 会话）
+  pages/UsersPage.tsx       管理员用户管理页
   pages/DatabasePage.tsx    数据库浏览器主体
   pages/database/           行数据、结构、SQL、编辑弹窗
   micro/MicroAppHost.tsx    加载 Vue 子应用、bridge/update
@@ -180,6 +184,7 @@ main-app/src/
   micro/bridge.ts           主应用 bridge 协议
   stores/appStore.ts        用户、主题、通知
   api/auth.ts               登录接口封装
+  api/users.ts              用户管理接口封装
   api/database.ts           数据库浏览器 API 封装
 
 micro-vue/src/
@@ -210,7 +215,12 @@ docker-compose.yml          PostgreSQL 开发数据库
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查 |
 | POST | `/api/auth/login` | 演示登录，校验数据库 `users` 表并返回 token |
+| POST | `/api/auth/refresh` | 用 refresh token 换取新的 access token 和 refresh token |
 | GET | `/api/auth/me` | 携带 Bearer token 获取当前演示用户 |
+| GET | `/api/users` | 用户列表（需要管理员 token） |
+| POST | `/api/users` | 新增用户（需要管理员 token） |
+| PATCH | `/api/users/{id}/role` | 修改用户角色（需要管理员 token） |
+| PATCH | `/api/users/{id}/password` | 重置用户密码（需要管理员 token） |
 | GET | `/api/orders` | 订单列表（来自 PostgreSQL，需要 Bearer token） |
 | GET | `/api/orders/{order_id}` | 订单详情（需要 Bearer token） |
 | GET | `/api/db/tables` | 表列表和行数（需要 Bearer token） |
@@ -229,7 +239,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、只读角色限制、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、只读角色限制、用户管理页、refresh token 刷新、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 
@@ -250,7 +260,7 @@ pnpm build
 
 ## 下一步
 
-增加管理员用户管理功能：提供用户列表、新增用户、重置密码和分配角色的接口与页面，并补充 token 刷新/过期处理。
+补充用户管理能力：支持禁用/删除用户、修改姓名、避免移除最后一个管理员，并增加登录和用户操作审计日志。
 
 ## 知识库
 

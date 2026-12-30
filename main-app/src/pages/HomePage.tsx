@@ -128,10 +128,10 @@ function HomePage() {
       </div>
       <div className={progress}>
         <p>
-          <strong>当前进度：</strong>数据库用户登录、管理员/只读权限、订单/数据库接口鉴权、loadMicroApp 订单子应用、registerMicroApps 自动激活客户子应用、bridge 通信、加载失败兜底、Nginx 部署验证和 E2E 冒烟脚本已接入
+          <strong>当前进度：</strong>用户登录与角色权限、管理员用户管理、token 刷新、订单/数据库接口鉴权、loadMicroApp 订单子应用、registerMicroApps 自动激活客户子应用、bridge 通信、加载失败兜底、Nginx 部署验证和 E2E 冒烟脚本已接入
         </p>
         <p>
-          <strong>下一步：</strong>增加管理员用户管理功能
+          <strong>下一步：</strong>补充用户禁用/删除和操作审计日志
         </p>
       </div>
     </section>

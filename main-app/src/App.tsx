@@ -11,6 +11,7 @@ import {
 import HomePage from './pages/HomePage';
 import DatabasePage from './pages/DatabasePage';
 import LoginPage from './pages/LoginPage';
+import UsersPage from './pages/UsersPage';
 import MicroAppHost from './micro/MicroAppHost';
 import AutoCustomersHost from './micro/AutoCustomersHost';
 import { microApps } from './micro/appRegistry';
@@ -293,10 +294,13 @@ function Shell() {
     ? '订单管理'
     : pathname.startsWith('/customers')
       ? '客户管理'
+      : pathname.startsWith('/users')
+        ? '用户管理'
       : pathname.startsWith('/database')
         ? '数据库'
         : '首页';
   const dark = theme === 'dark';
+  const isAdmin = user?.roles.includes('管理员') ?? false;
 
   async function handleLogout() {
     try {
@@ -343,6 +347,15 @@ function Shell() {
           >
             客户管理
           </NavLink>
+          {isAdmin && (
+            <NavLink
+              to="/users"
+              className={navClassName}
+              data-testid="nav-users"
+            >
+              用户管理
+            </NavLink>
+          )}
           <NavLink
             to="/database"
             className={navClassName}
@@ -426,6 +439,16 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const { user } = useAppState();
+
+  if (!user?.roles.includes('管理员')) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <Routes>
@@ -444,6 +467,14 @@ function App() {
           element={<></>}
         />
         <Route path="database" element={<DatabasePage />} />
+        <Route
+          path="users"
+          element={
+            <RequireAdmin>
+              <UsersPage />
+            </RequireAdmin>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -1,4 +1,4 @@
-import { getAppState } from '../stores/appStore';
+import { getAppState, refreshAuth } from '../stores/appStore';
 
 export type TableInfo = {
   name: string;
@@ -65,19 +65,31 @@ export function getErrorMessage(error: unknown) {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (init?.body) {
-    headers.set('Content-Type', 'application/json');
-  }
-  const token = getAppState().token;
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-
+  const send = () => {
+    const headers = new Headers(init?.headers);
+    if (init?.body) {
+      headers.set('Content-Type', 'application/json');
+    }
+    const token = getAppState().token;
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    return fetch(`${API_BASE}${path}`, { ...init, headers });
+  };
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, { ...init, headers });
-  } catch {
+    response = await send();
+    if (response.status === 401) {
+      const token = await refreshAuth();
+      if (!token) {
+        throw new ApiError('登录已过期，请重新登录', 401);
+      }
+      response = await send();
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
     throw new ApiError(
       '无法连接后端服务，请确认 FastAPI 已在 8000 端口启动',
       0,
