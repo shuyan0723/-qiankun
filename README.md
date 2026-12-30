@@ -215,7 +215,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单子应用、主题 `update`、bridge 通知、`registerMicroApps` 自动激活的客户子应用、独立运行和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单子应用、主题 `update`、bridge 通知、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 

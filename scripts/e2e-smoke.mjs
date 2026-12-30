@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import net from 'node:net';
 
 const mainUrl = (process.env.E2E_MAIN_URL ?? 'http://localhost:7099').replace(/\/$/, '');
+const ordersUrl = (process.env.E2E_ORDERS_URL ?? 'http://localhost:7101').replace(/\/$/, '');
 const customersUrl = (process.env.E2E_CUSTOMERS_URL ?? 'http://localhost:7102').replace(/\/$/, '');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -173,6 +174,7 @@ async function main() {
     await page.ready;
     await page.send('Runtime.enable');
     await page.send('Page.enable');
+    await page.send('Network.enable');
 
     const fill = async (selector, value) => {
       await page.evaluate(`(() => {
@@ -232,7 +234,38 @@ async function main() {
     );
     assert(true, '订单子应用通过 bridge 通知主应用');
 
-    // 4. 客户子应用 registerMicroApps + start 自动激活
+    // 4. 独立运行订单子应用：主题和计数通过 cookie 跨页同步
+    await page.send('Page.navigate', { url: `${ordersUrl}/` });
+    await page.waitFor('[data-testid="vue-app"]');
+    assert(
+      (await page.text('[data-testid="vue-user"]')).includes('独立运行'),
+      '订单子应用可以独立运行',
+    );
+    assert(
+      (await page.text('[data-testid="vue-theme"]')).includes('深色'),
+      '独立订单页同步主题',
+    );
+    assert(
+      (await page.text('[data-testid="vue-inc"]')).includes('Vue +1：1'),
+      '独立订单页同步计数',
+    );
+
+    // 5. 订单子应用加载失败 -> 重试
+    await page.send('Network.setBlockedURLs', { urls: ['*localhost:7101*'] });
+    await page.send('Page.navigate', { url: `${mainUrl}/orders` });
+    assert(
+      await page.waitFor('[data-testid="micro-retry"]'),
+      '订单子应用加载失败显示错误和重试',
+    );
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await page.evaluate(`document.querySelector('[data-testid="micro-retry"]').click()`);
+    await page.waitFor('[data-testid="vue-app"]');
+    await page.waitFor('[data-testid="order-link-ORD-1001"]');
+    assert(true, '订单子应用恢复后点重试能重新加载');
+    await sleep(500);
+    errors.length = 0;
+
+    // 6. 客户子应用 registerMicroApps + start 自动激活
     await page.evaluate(`document.querySelector('[data-testid="nav-customers"]').click()`);
     await page.waitFor('[data-testid="customers-app"]');
     await page.waitFor('[data-testid="customer-list"]');
@@ -254,7 +287,24 @@ async function main() {
     );
     assert(true, '客户子应用通过 bridge 通知主应用');
 
-    // 5. 独立运行客户子应用
+    // 7. 客户子应用加载失败 -> 重试
+    await page.send('Network.setBlockedURLs', { urls: ['*localhost:7102*'] });
+    await page.send('Page.navigate', { url: `${mainUrl}/customers` });
+    assert(
+      await page.waitFor('[data-testid="auto-customers-retry"]'),
+      '客户子应用加载失败显示错误和重试',
+    );
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await page.evaluate(
+      `document.querySelector('[data-testid="auto-customers-retry"]').click()`,
+    );
+    await page.waitFor('[data-testid="customers-app"]');
+    await page.waitFor('[data-testid="customer-list"]');
+    assert(true, '客户子应用恢复后点重试能重新加载');
+    await sleep(500);
+    errors.length = 0;
+
+    // 8. 独立运行客户子应用
     await page.send('Page.navigate', { url: `${customersUrl}/` });
     await page.waitFor('[data-testid="customers-app"]');
     await page.waitFor('[data-testid="customer-list"]');
@@ -263,7 +313,7 @@ async function main() {
       '客户子应用可以独立运行',
     );
 
-    // 6. 退出登录清理两种加载方式的缓存
+    // 9. 退出登录清理两种加载方式的缓存
     await page.send('Page.navigate', { url: `${mainUrl}/customers` });
     await page.waitFor('[data-testid="customers-app"]');
     await page.evaluate(`document.querySelector('[data-testid="logout"]').click()`);
@@ -272,6 +322,11 @@ async function main() {
       await page.evaluate(`!document.querySelector('[data-testid="customers-app"]')`),
       '退出登录后客户子应用卸载',
     );
+
+    // 10. 重新登录后自动激活子应用能重新挂载
+    await login();
+    await page.waitFor('[data-testid="customers-app"]');
+    assert(true, '退出后重新登录客户子应用可以重新加载');
 
     if (errors.length) {
       throw new Error(`控制台出现错误:\n${errors.join('\n')}`);
