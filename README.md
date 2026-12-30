@@ -1,6 +1,6 @@
 # qiankun 微前端项目：React 主应用 + Vue 3 子应用
 
-当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览与 Nginx 部署示例 + E2E 冒烟脚本**。
+当前进度：**模拟登录与路由守卫 + React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览、Nginx 部署验证 + E2E 冒烟脚本**。
 
 ## 当前功能
 
@@ -242,11 +242,12 @@ pnpm build
 - 两个子应用的服务器都要允许主应用域名跨域，并允许 `Authorization` 请求头（示例里是 `http://localhost:7099`，上线时替换成实际域名）；
 - 子应用入口 HTML 建议 `no-cache`，带 hash 的静态资源可以长期缓存；
 - 如果子应用部署到其他地址，构建前用 `VITE_MICRO_VUE_ENTRY`、`VITE_MICRO_CUSTOMERS_ENTRY` 覆盖入口；
-- 本地仍可用 `pnpm preview` 验证三个生产构建产物，Nginx 配置只在真实部署环境里生效。
+- 本地也可用 `pnpm preview` 验证三个生产构建产物；
+- 已用本机 Nginx 1.28.0 加载三个 `dist` 并按 `deploy/nginx.conf` 运行过 E2E，登录鉴权、子应用加载、Authorization 预检、主题/计数跨页同步和深链接 fallback 均通过。
 
 ## 下一步
 
-主流程、进阶 API、演示登录鉴权、订单/数据库接口鉴权和 E2E 冒烟脚本均已接入；后续可接入真实用户体系和权限系统，或继续做部署验证。
+接入真实用户体系与权限系统：把演示账号移到数据库用户表，密码用哈希存储，区分管理员和只读角色，并限制数据库写操作与 SQL 控制台。
 
 ## 知识库
 
