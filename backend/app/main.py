@@ -1,12 +1,19 @@
 import os
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from .db import get_connection, init_db
 from .db_admin import router as db_admin_router
+from .auth import (
+    AuthUser,
+    DEMO_PASSWORD,
+    DEMO_USERNAME,
+    issue_token,
+    require_auth,
+)
 
 OrderStatus = Literal["待发货", "已完成", "已取消"]
 
@@ -20,9 +27,19 @@ class Order(BaseModel):
     createdAt: str
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    token: str
+    user: AuthUser
+
+
 init_db()
 
-app = FastAPI(title="Qiankun Demo API", version="0.2.0")
+app = FastAPI(title="Qiankun Demo API", version="0.3.0")
 
 default_origins = [
     "http://localhost:7099",
@@ -46,7 +63,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(db_admin_router)
+app.include_router(db_admin_router, dependencies=[Depends(require_auth)])
 
 
 def _to_order(row: dict) -> Order:
@@ -63,6 +80,25 @@ def _to_order(row: dict) -> Order:
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/auth/login", response_model=LoginResponse)
+def login(payload: LoginRequest) -> LoginResponse:
+    if (
+        payload.username.strip() != DEMO_USERNAME
+        or payload.password != DEMO_PASSWORD
+    ):
+        raise HTTPException(status_code=401, detail="用户名或密码不正确")
+
+    return LoginResponse(
+        token=issue_token(DEMO_USERNAME),
+        user=AuthUser(id="U-1001", name="王小明", roles=["管理员", "运营"]),
+    )
+
+
+@app.get("/api/auth/me", response_model=AuthUser)
+def me(user: AuthUser = Depends(require_auth)) -> AuthUser:
+    return user
 
 
 @app.get("/api/orders", response_model=list[Order])

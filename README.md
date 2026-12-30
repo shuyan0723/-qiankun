@@ -17,15 +17,16 @@
 7. 样式全部由 Emotion CSS-in-JS 维护；JS 沙箱开启，`styleIsolation: false`。
 8. 加载超时 15 秒，全局用 `addErrorHandler` 记录子应用错误。
 9. 第二个 Vue 子应用「客户管理」运行在 7102，从 `/customers` 加载，可与订单子应用来回切换，也能独立访问。
-10. 主应用提供本地演示登录页、退出登录和路由守卫：未登录访问业务路由会跳到 `/login`，登录后回到原地址；会话保存在 `localStorage`。登录只用于演示，不是安全鉴权。
+10. 主应用提供演示登录页、退出登录和路由守卫：登录调用后端 `/api/auth/login` 校验并获取 token，token 保存在 `localStorage`；未登录访问业务路由会跳到 `/login`，登录后回到原地址。账号仍写死为演示账号。
 11. 订单子应用使用 `loadMicroApp` 手动加载；客户子应用使用 `registerMicroApps + start` 自动激活，并保留加载失败重试。
 12. 退出登录时订单子应用用 `unloadMicroApp`、客户子应用用 `unloadApplication` 清理缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
 13. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
 14. 通过 qiankun 自定义 `fetch` 给子应用入口和模块请求附加 `Authorization: Bearer <token>`；演示登录 token 存在主应用 store 中，Nginx 示例已允许 Authorization 预检。
+15. 后端 `/api/db/*` 数据库接口需要登录后的 Bearer token；订单接口目前保持公开，便于独立运行订单子应用。
 
-> 数据库浏览器目前没有登录鉴权，支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网。
+> 数据库浏览器支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网；它的后端接口已要求演示登录 token，但不是生产级权限系统。
 >
-> 当前登录也是纯前端演示：账号写死为 `admin / 123456`，没有接入真实账号服务；不要把这种登录当作生产环境的权限边界。
+> 演示登录账号写死为 `admin / 123456`，后端用 `AUTH_SECRET` 签发 HMAC token；没有用户表、角色系统和刷新机制，不要把这种登录当作生产环境的权限边界。
 
 ## 环境要求
 
@@ -136,6 +137,7 @@ pnpm dev
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/qiankun_demo` | PostgreSQL 连接串 |
 | `CORS_ORIGINS` | `http://localhost:7099,http://localhost:7101,http://localhost:7102` 及对应 `127.0.0.1` 地址 | 允许跨域的前端地址，逗号分隔 |
+| `AUTH_SECRET` | `qiankun-demo-secret` | 演示 token 的 HMAC 签名密钥，生产环境必须替换 |
 | `VITE_API_BASE` | `http://localhost:8000` | React / Vue 调用的后端地址 |
 | `VITE_MICRO_VUE_ENTRY` | `//localhost:7101/` | 主应用加载 Vue 子应用的入口 |
 | `VITE_MICRO_CUSTOMERS_ENTRY` | `//localhost:7102/` | 主应用加载客户子应用的入口 |
@@ -153,6 +155,7 @@ pnpm dev
 ```text
 backend/
   app/main.py               FastAPI 应用、订单接口、CORS
+  app/auth.py               演示登录、HMAC token 签发与校验
   app/db.py                 PostgreSQL 连接、建表、演示数据
   app/db_admin.py           数据库浏览器 API（元数据、行、SQL）
   requirements.txt
@@ -171,6 +174,7 @@ main-app/src/
   micro/appRegistry.ts      子应用入口配置（订单、客户）
   micro/bridge.ts           主应用 bridge 协议
   stores/appStore.ts        用户、主题、通知
+  api/auth.ts               登录接口封装
   api/database.ts           数据库浏览器 API 封装
 
 micro-vue/src/
@@ -200,15 +204,17 @@ docker-compose.yml          PostgreSQL 开发数据库
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查 |
+| POST | `/api/auth/login` | 演示登录，校验 `admin / 123456` 并返回 token |
+| GET | `/api/auth/me` | 携带 Bearer token 获取当前演示用户 |
 | GET | `/api/orders` | 订单列表（来自 PostgreSQL） |
 | GET | `/api/orders/{order_id}` | 订单详情 |
-| GET | `/api/db/tables` | 表列表和行数 |
-| GET | `/api/db/tables/{table}/structure` | 表结构 |
-| GET | `/api/db/tables/{table}/rows` | 行数据，支持分页、排序、筛选 |
-| POST | `/api/db/tables/{table}/rows` | 新增行 |
-| PATCH | `/api/db/tables/{table}/rows` | 按主键更新行 |
-| DELETE | `/api/db/tables/{table}/rows` | 按主键删除行 |
-| POST | `/api/db/query` | 执行 SQL，`readOnly` 默认 true |
+| GET | `/api/db/tables` | 表列表和行数（需要 Bearer token） |
+| GET | `/api/db/tables/{table}/structure` | 表结构（需要 Bearer token） |
+| GET | `/api/db/tables/{table}/rows` | 行数据，支持分页、排序、筛选（需要 Bearer token） |
+| POST | `/api/db/tables/{table}/rows` | 新增行（需要 Bearer token） |
+| PATCH | `/api/db/tables/{table}/rows` | 按主键更新行（需要 Bearer token） |
+| DELETE | `/api/db/tables/{table}/rows` | 按主键删除行（需要 Bearer token） |
+| POST | `/api/db/query` | 执行 SQL，`readOnly` 默认 true（需要 Bearer token） |
 
 ## E2E 检查
 
@@ -218,7 +224,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、数据库接口鉴权、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 
@@ -238,7 +244,7 @@ pnpm build
 
 ## 下一步
 
-主流程、进阶 API 和 E2E 冒烟脚本均已接入；后续可按需扩展错误重试、跨页同步等 E2E 场景，或接入真实接口与部署环境。
+主流程、进阶 API、演示登录鉴权和 E2E 冒烟脚本均已接入；后续可把订单接口也纳入鉴权、接入真实用户体系和权限系统，或继续做部署验证。
 
 ## 知识库
 

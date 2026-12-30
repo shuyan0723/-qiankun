@@ -231,6 +231,21 @@ async function main() {
       '订单子应用请求通过自定义 fetch 带 Authorization',
     );
 
+    // 后端登录 token 可以访问受保护的数据库接口
+    await page.evaluate(
+      `document.querySelector('[data-testid="nav-database"]').click()`,
+    );
+    await page.waitFor('[data-testid="database-page"]');
+    assert(
+      await page.waitFor('[data-testid="db-table-orders"]', 15000),
+      '数据库接口携带 token 可以加载表列表',
+    );
+    await page.evaluate(
+      `document.querySelector('[data-testid="nav-orders"]').click()`,
+    );
+    await page.waitFor('[data-testid="vue-app"]');
+    await page.waitFor('[data-testid="order-link-ORD-1001"]');
+
     // 2. 主应用主题 update + 子应用计数器保留
     await page.evaluate(`document.querySelector('[data-testid="vue-inc"]').click()`);
     await sleep(250);

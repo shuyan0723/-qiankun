@@ -195,10 +195,11 @@ function LoginPage() {
     return <Navigate to={target} replace />;
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
-    const result = login(username, password);
+    setErrorMessage('');
+    const result = await login(username, password);
     if (!result.ok) {
       setErrorMessage(result.message);
       setSubmitting(false);
@@ -223,8 +224,8 @@ function LoginPage() {
         <span className={eyebrow}>Demo Access</span>
         <h1 className={title}>登录运营后台</h1>
         <p className={lead}>
-          这是本地演示登录：不需要后端账号服务，登录态保存在浏览器 localStorage，
-          刷新页面或刷新子应用后仍然有效。
+          这是演示登录：账号密码由后端 `/api/auth/login` 校验，token 保存在浏览器
+          localStorage，刷新页面或刷新子应用后仍然有效。
         </p>
 
         <form className={form} onSubmit={handleSubmit}>

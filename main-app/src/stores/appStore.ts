@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { loginRequest } from '../api/auth';
 
 export type Theme = 'light' | 'dark';
 export type NoticeType = 'success' | 'error' | 'info';
@@ -129,10 +130,10 @@ export function toggleTheme() {
   setState({ theme });
 }
 
-export function login(
+export async function login(
   username: string,
   password: string,
-): { ok: true } | { ok: false; message: string } {
+): Promise<{ ok: true } | { ok: false; message: string }> {
   const normalized = username.trim();
   if (!normalized) {
     return { ok: false, message: '请输入用户名' };
@@ -140,23 +141,18 @@ export function login(
   if (!password) {
     return { ok: false, message: '请输入密码' };
   }
-  if (normalized !== DEMO_USERNAME || password !== DEMO_PASSWORD) {
+
+  try {
+    const session = await loginRequest(normalized, password);
+    storeSession(session);
+    setState({ user: session.user, token: session.token });
+    return { ok: true };
+  } catch (error) {
     return {
       ok: false,
-      message: `用户名或密码不正确（演示账号：${DEMO_USERNAME} / ${DEMO_PASSWORD}）`,
+      message: error instanceof Error ? error.message : '登录失败',
     };
   }
-  const session: AuthSession = {
-    token: `demo-token-${Date.now()}`,
-    user: {
-      id: 'U-1001',
-      name: '王小明',
-      roles: ['管理员', '运营'],
-    },
-  };
-  storeSession(session);
-  setState({ user: session.user, token: session.token });
-  return { ok: true };
 }
 
 export function logout() {

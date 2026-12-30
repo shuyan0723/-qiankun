@@ -1,3 +1,5 @@
+import { getAppState } from '../stores/appStore';
+
 export type TableInfo = {
   name: string;
   rowCount: number;
@@ -66,6 +68,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body) {
     headers.set('Content-Type', 'application/json');
+  }
+  const token = getAppState().token;
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   let response: Response;
