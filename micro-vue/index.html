@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Vue 3 微应用 · micro-vue</title>
+    <script>
+      // 避免开发模式卸载后 Vue devtools 的探测定时器写入已撤销的沙箱 window。
+      window.__VUE_DEVTOOLS_GLOBAL_HOOK__ =
+        window.__VUE_DEVTOOLS_GLOBAL_HOOK__ || { enabled: false, emit() {} };
+    </script>
   </head>
   <body>
     <div id="app"></div>
