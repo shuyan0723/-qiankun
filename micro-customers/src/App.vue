@@ -11,6 +11,7 @@ const userLabel = computed(() =>
     : '独立运行（无主应用）',
 );
 const themeLabel = computed(() => (dark.value ? '深色' : '浅色'));
+const sandboxLabel = window.__QIANKUN_LAB__ ?? '未注入';
 
 const shell = css({
   padding: 24,
@@ -128,6 +129,7 @@ function notify() {
         <p :class="dark ? [meta, metaDark] : meta">
           当前用户：<span data-testid="customers-user">{{ userLabel }}</span>
           · 主题：<span data-testid="customers-theme">{{ themeLabel }}</span>
+          · 沙箱：<span data-testid="customers-sandbox">{{ sandboxLabel }}</span>
         </p>
       </div>
 

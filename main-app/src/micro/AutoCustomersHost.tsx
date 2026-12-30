@@ -36,7 +36,14 @@ registerMicroApps([
     entry: microApps.customers.entry,
     container: customersContainer,
     activeRule: (location) => location.pathname.startsWith('/customers'),
-    configuration: { fetch: authFetch },
+    configuration: {
+      fetch: authFetch,
+      loadTimeout: 15_000,
+      sandbox: {
+        styleIsolation: false,
+        globals: { __QIANKUN_LAB__: 'qiankun-lab' },
+      },
+    },
     props: {
       bridge,
       theme: getAppState().theme,
@@ -44,7 +51,14 @@ registerMicroApps([
     },
     loader: (loading) => setLoadingHandler?.(loading),
   },
-]);
+],
+{
+  beforeLoad: [async () => console.info('[qiankun] 客户子应用 beforeLoad')],
+  beforeMount: [async () => console.info('[qiankun] 客户子应用 beforeMount')],
+  afterMount: [async () => console.info('[qiankun] 客户子应用 afterMount')],
+  beforeUnmount: [async () => console.info('[qiankun] 客户子应用 beforeUnmount')],
+  afterUnmount: [async () => console.info('[qiankun] 客户子应用 afterUnmount')],
+});
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -78,7 +92,7 @@ function AutoCustomersHost({ visible }: { visible: boolean }) {
     };
     addErrorHandler(handleError);
 
-    start();
+    start({ urlRerouteOnly: true });
 
     return () => {
       removeErrorHandler(handleError);

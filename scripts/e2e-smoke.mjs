@@ -229,6 +229,10 @@ async function main() {
       '订单子应用通过 bridge 显示用户',
     );
     assert(
+      (await page.text('[data-testid="vue-sandbox"]')).includes('qiankun-lab'),
+      '订单子应用读取到 qiankun 沙箱注入的 globals',
+    );
+    assert(
       networkRequests.some(
         (request) =>
           request.url.startsWith(ordersUrl) &&
@@ -390,6 +394,10 @@ async function main() {
     assert(
       (await page.text('[data-testid="customers-user"]')).includes('王小明'),
       '客户子应用通过 bridge 显示用户',
+    );
+    assert(
+      (await page.text('[data-testid="customers-sandbox"]')).includes('qiankun-lab'),
+      '客户子应用读取到 qiankun 沙箱注入的 globals',
     );
     assert(
       networkRequests.some(

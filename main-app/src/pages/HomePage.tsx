@@ -128,10 +128,10 @@ function HomePage() {
       </div>
       <div className={progress}>
         <p>
-          <strong>当前进度：</strong>用户登录与角色权限、用户禁用/删除/改名、最后管理员保护、审计日志、token 刷新、订单/数据库接口鉴权、两个 Vue 子应用、bridge 通信、加载失败兜底、Nginx 部署验证和 E2E 冒烟脚本已接入
+          <strong>当前进度：</strong>用户体系与审计日志、qiankun 沙箱 globals 与生命周期钩子、两个 Vue 子应用、bridge 通信、加载失败兜底、Nginx 部署验证和 E2E 冒烟脚本已接入
         </p>
         <p>
-          <strong>下一步：</strong>把构建和 E2E 接入 CI，并补生产部署脚本
+          <strong>下一步：</strong>在 E2E 中验证 qiankun 实例缓存和生命周期次数
         </p>
       </div>
     </section>

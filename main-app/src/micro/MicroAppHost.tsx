@@ -57,7 +57,10 @@ function MicroAppHost({ appKey }: { appKey: MicroAppKey }) {
         },
       },
       {
-        sandbox: { styleIsolation: false },
+        sandbox: {
+          styleIsolation: false,
+          globals: { __QIANKUN_LAB__: 'qiankun-lab' },
+        },
         loadTimeout: 15_000,
         fetch: authFetch,
       },

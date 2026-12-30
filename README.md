@@ -26,6 +26,7 @@
 16. 管理员在 `/users` 用户管理页可以查看用户列表、新增用户、重置密码和分配管理员/只读角色；只读账号看不到该入口，接口也要求管理员 token。
 17. access token 有效期 1 小时，refresh token 有效期 7 天；主应用的数据库/用户接口遇到 401 会自动用 refresh token 换新 token 后重试，刷新失败则退出登录。
 18. 管理员可以修改用户姓名、禁用/启用和删除用户，且不允许移除最后一个启用的管理员；登录、登录失败和用户管理操作会写入 `audit_logs` 表，并在用户管理页展示最近日志。
+19. 两个子应用的 qiankun 配置已统一：`sandbox.styleIsolation: false`、通过 `sandbox.globals` 注入 `__QIANKUN_LAB__`、`loadTimeout: 15_000`、自定义 `fetch`；客户子应用通过 `registerMicroApps` 生命周期钩子记录加载/挂载/卸载，`start` 使用 `urlRerouteOnly: true`。
 
 > 数据库浏览器支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网；它的后端接口已要求演示登录 token，但不是生产级权限系统。
 >
@@ -267,7 +268,7 @@ pnpm build
 
 ## 下一步
 
-把 `pnpm build` 和 `pnpm e2e` 接入 CI（GitHub Actions），并补一份可重复执行的生产部署脚本。
+补充 qiankun 生命周期与缓存行为的自动化验证：在 E2E 中记录并断言 `bootstrap` 只执行一次、切换页面会执行 `unmount`、再次挂载复用实例并跳过 `bootstrap`。
 
 ## 知识库
 
