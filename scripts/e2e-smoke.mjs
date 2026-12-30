@@ -54,7 +54,7 @@ async function waitForTarget(port) {
   throw new Error('Chrome CDP 没有就绪');
 }
 
-function connect(wsUrl, errors) {
+function connect(wsUrl, errors, networkRequests) {
   const ws = new WebSocket(wsUrl);
   let nextId = 0;
   const pending = new Map();
@@ -81,6 +81,15 @@ function connect(wsUrl, errors) {
       errors.push(
         message.params.args.map((arg) => arg.value ?? arg.description).join(' '),
       );
+    }
+    if (message.method === 'Network.requestWillBeSent') {
+      const { url, headers } = message.params.request;
+      if (url.startsWith(ordersUrl) || url.startsWith(customersUrl)) {
+        networkRequests.push({
+          url,
+          authorization: headers.Authorization ?? headers.authorization ?? null,
+        });
+      }
     }
   });
 
@@ -147,6 +156,7 @@ async function main() {
   const port = await getFreePort();
   const profile = mkdtempSync(join(tmpdir(), 'qiankun-e2e-'));
   const errors = [];
+  const networkRequests = [];
   const chrome = spawn(
     chromePath,
     [
@@ -170,7 +180,7 @@ async function main() {
     if (spawnError) {
       throw spawnError;
     }
-    const page = connect(target.webSocketDebuggerUrl, errors);
+    const page = connect(target.webSocketDebuggerUrl, errors, networkRequests);
     await page.ready;
     await page.send('Runtime.enable');
     await page.send('Page.enable');
@@ -211,6 +221,14 @@ async function main() {
     assert(
       (await page.text('[data-testid="vue-user"]')).includes('王小明'),
       '订单子应用通过 bridge 显示用户',
+    );
+    assert(
+      networkRequests.some(
+        (request) =>
+          request.url.startsWith(ordersUrl) &&
+          request.authorization?.startsWith('Bearer '),
+      ),
+      '订单子应用请求通过自定义 fetch 带 Authorization',
     );
 
     // 2. 主应用主题 update + 子应用计数器保留
@@ -276,6 +294,14 @@ async function main() {
     assert(
       (await page.text('[data-testid="customers-user"]')).includes('王小明'),
       '客户子应用通过 bridge 显示用户',
+    );
+    assert(
+      networkRequests.some(
+        (request) =>
+          request.url.startsWith(customersUrl) &&
+          request.authorization?.startsWith('Bearer '),
+      ),
+      '客户子应用请求通过自定义 fetch 带 Authorization',
     );
     assert(
       (await page.text('[data-testid="customers-theme"]')).includes('深色'),

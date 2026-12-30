@@ -21,6 +21,7 @@
 11. 订单子应用使用 `loadMicroApp` 手动加载；客户子应用使用 `registerMicroApps + start` 自动激活，并保留加载失败重试。
 12. 退出登录时订单子应用用 `unloadMicroApp`、客户子应用用 `unloadApplication` 清理缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
 13. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
+14. 通过 qiankun 自定义 `fetch` 给子应用入口和模块请求附加 `Authorization: Bearer <token>`；演示登录 token 存在主应用 store 中，Nginx 示例已允许 Authorization 预检。
 
 > 数据库浏览器目前没有登录鉴权，支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网。
 >
@@ -142,6 +143,7 @@ pnpm dev
 注意：
 
 - 主应用和 Vue 子应用分别使用自己的 `VITE_API_BASE`（默认都是 `http://localhost:8000`）；
+- 子应用入口和模块由 qiankun 的 `fetch` 配置加载，会实时读取当前登录 token 并带 `Authorization` 头；跨域子应用服务器需要允许 `Authorization` 请求头（见 `deploy/nginx.conf`）；
 - 交给 `loadMicroApp` 的容器只由 qiankun 管理，React 不要在里面渲染其他节点；
 - React 开发环境不使用 StrictMode，避免 effect 双执行导致子应用重复加载；
 - qiankun 3 已移除 `initGlobalState` 等 2.x 全局状态 API，本项目使用 bridge 通信。
@@ -165,6 +167,7 @@ main-app/src/
   micro/MicroAppHost.tsx    加载 Vue 子应用、bridge/update
   micro/AutoCustomersHost.tsx  registerMicroApps + start 自动激活客户子应用
   micro/hostStyles.ts       子应用加载框、骨架屏、错误重试样式
+  micro/authFetch.ts        qiankun 自定义 fetch（附带登录 token）
   micro/appRegistry.ts      子应用入口配置（订单、客户）
   micro/bridge.ts           主应用 bridge 协议
   stores/appStore.ts        用户、主题、通知
@@ -215,7 +218,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单子应用、主题 `update`、bridge 通知、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 
@@ -228,7 +231,7 @@ pnpm build
 产物分别是 `main-app/dist`、`micro-vue/dist` 和 `micro-customers/dist`。把三个目录放到 Nginx 的静态目录，参考 [deploy/nginx.conf](deploy/nginx.conf) 配置：
 
 - 主应用需要 `try_files $uri $uri/ /index.html;`，否则刷新 `/orders/detail/ORD-1001` 这类深链接会 404；
-- 两个子应用的服务器都要允许主应用域名跨域（示例里是 `http://localhost:7099`，上线时替换成实际域名）；
+- 两个子应用的服务器都要允许主应用域名跨域，并允许 `Authorization` 请求头（示例里是 `http://localhost:7099`，上线时替换成实际域名）；
 - 子应用入口 HTML 建议 `no-cache`，带 hash 的静态资源可以长期缓存；
 - 如果子应用部署到其他地址，构建前用 `VITE_MICRO_VUE_ENTRY`、`VITE_MICRO_CUSTOMERS_ENTRY` 覆盖入口；
 - 本地仍可用 `pnpm preview` 验证三个生产构建产物，Nginx 配置只在真实部署环境里生效。

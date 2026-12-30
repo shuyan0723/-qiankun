@@ -7,6 +7,7 @@ import {
   unloadApplication,
 } from 'qiankun';
 import { createBridge } from './bridge';
+import { authFetch } from './authFetch';
 import { microApps } from './appRegistry';
 import {
   errorActions,
@@ -35,6 +36,7 @@ registerMicroApps([
     entry: microApps.customers.entry,
     container: customersContainer,
     activeRule: (location) => location.pathname.startsWith('/customers'),
+    configuration: { fetch: authFetch },
     props: {
       bridge,
       theme: getAppState().theme,

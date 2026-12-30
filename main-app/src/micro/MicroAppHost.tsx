@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadMicroApp } from 'qiankun';
 import { createBridge } from './bridge';
+import { authFetch } from './authFetch';
 import { microApps, type MicroAppKey } from './appRegistry';
 import {
   errorActions,
@@ -58,6 +59,7 @@ function MicroAppHost({ appKey }: { appKey: MicroAppKey }) {
       {
         sandbox: { styleIsolation: false },
         loadTimeout: 15_000,
+        fetch: authFetch,
       },
     );
     instanceRef.current = instance;
