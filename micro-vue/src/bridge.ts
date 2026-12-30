@@ -50,6 +50,20 @@ export const hostState = reactive<{
 
 let bridge: MicroBridge | null = null;
 
+export function getAuthToken(): string | null {
+  if (bridge) {
+    return bridge.getToken();
+  }
+  try {
+    const match = document.cookie.match(
+      /(?:^|; )qiankun-auth-token=([^;]+)/,
+    );
+    return match ? decodeURIComponent(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function applyHostProps(props: HostProps) {
   bridge = props.bridge ?? null;
   hostState.connected = Boolean(bridge);

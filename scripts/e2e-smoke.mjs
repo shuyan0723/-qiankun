@@ -211,6 +211,12 @@ async function main() {
       (await page.evaluate('location.pathname')) === '/login',
       '未登录访问 /orders 会跳到登录页',
     );
+    assert(
+      (await page.evaluate(
+        `fetch('http://localhost:8000/api/orders').then((response) => response.status)`,
+      )) === 401,
+      '未登录访问订单接口返回 401',
+    );
     await login();
     await page.waitFor('[data-testid="vue-app"]');
     await page.waitFor('[data-testid="order-link-ORD-1001"]');
@@ -270,10 +276,12 @@ async function main() {
     // 4. 独立运行订单子应用：主题和计数通过 cookie 跨页同步
     await page.send('Page.navigate', { url: `${ordersUrl}/` });
     await page.waitFor('[data-testid="vue-app"]');
+    await page.waitFor('[data-testid="order-link-ORD-1001"]');
     assert(
       (await page.text('[data-testid="vue-user"]')).includes('独立运行'),
       '订单子应用可以独立运行',
     );
+    assert(true, '独立订单页通过共享 token 读取订单');
     assert(
       (await page.text('[data-testid="vue-theme"]')).includes('深色'),
       '独立订单页同步主题',

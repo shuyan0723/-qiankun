@@ -102,7 +102,7 @@ def me(user: AuthUser = Depends(require_auth)) -> AuthUser:
 
 
 @app.get("/api/orders", response_model=list[Order])
-def list_orders() -> list[Order]:
+def list_orders(_user: AuthUser = Depends(require_auth)) -> list[Order]:
     with get_connection() as conn:
         rows = conn.execute(
             """
@@ -115,7 +115,9 @@ def list_orders() -> list[Order]:
 
 
 @app.get("/api/orders/{order_id}", response_model=Order)
-def get_order(order_id: str) -> Order:
+def get_order(
+    order_id: str, _user: AuthUser = Depends(require_auth)
+) -> Order:
     with get_connection() as conn:
         row = conn.execute(
             """

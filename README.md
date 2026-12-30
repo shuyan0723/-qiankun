@@ -22,7 +22,7 @@
 12. 退出登录时订单子应用用 `unloadMicroApp`、客户子应用用 `unloadApplication` 清理缓存实例；启动时用 `isRuntimeCompatible` 检查运行环境。
 13. `deploy/nginx.conf` 提供主应用和两个子应用的静态部署示例：history fallback、入口 HTML 不缓存、子应用入口跨域和静态资源长缓存。
 14. 通过 qiankun 自定义 `fetch` 给子应用入口和模块请求附加 `Authorization: Bearer <token>`；演示登录 token 存在主应用 store 中，Nginx 示例已允许 Authorization 预检。
-15. 后端 `/api/db/*` 数据库接口需要登录后的 Bearer token；订单接口目前保持公开，便于独立运行订单子应用。
+15. 后端 `/api/orders` 和 `/api/db/*` 都需要登录后的 Bearer token；主应用登录后把 token 同步到共享 cookie，独立打开 7101 的订单子应用也会带 token 请求订单接口。
 
 > 数据库浏览器支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网；它的后端接口已要求演示登录 token，但不是生产级权限系统。
 >
@@ -102,6 +102,7 @@ pnpm dev
 - 主题按钮会通过 qiankun `update` 推给 Vue 子应用；
 - 主题会写入浏览器 cookie（`localhost` 不同端口共用），单独打开 7101 时子应用也会跟随当前主题；
 - `Vue +1` 计数也保存在 cookie 里，7099 内嵌页和 7101 独立页切换时会同步；
+- 直接访问 http://localhost:7101 时，需要先在主应用登录（token 通过 `qiankun-auth-token` cookie 共享），否则订单接口会返回 401；
 - 子应用里的「通知主应用」通过 bridge 回调主应用。
 - 停掉 7101 后进入订单页会显示加载失败和「重试」，恢复后点重试即可重新加载。
 
@@ -146,6 +147,7 @@ pnpm dev
 
 - 主应用和 Vue 子应用分别使用自己的 `VITE_API_BASE`（默认都是 `http://localhost:8000`）；
 - 子应用入口和模块由 qiankun 的 `fetch` 配置加载，会实时读取当前登录 token 并带 `Authorization` 头；跨域子应用服务器需要允许 `Authorization` 请求头（见 `deploy/nginx.conf`）；
+- 登录后主应用把 token 写入 `qiankun-auth-token` cookie，退出时清除；独立运行的订单子应用从该 cookie 读取 token 请求业务接口；
 - 交给 `loadMicroApp` 的容器只由 qiankun 管理，React 不要在里面渲染其他节点；
 - React 开发环境不使用 StrictMode，避免 effect 双执行导致子应用重复加载；
 - qiankun 3 已移除 `initGlobalState` 等 2.x 全局状态 API，本项目使用 bridge 通信。
@@ -206,8 +208,8 @@ docker-compose.yml          PostgreSQL 开发数据库
 | GET | `/api/health` | 健康检查 |
 | POST | `/api/auth/login` | 演示登录，校验 `admin / 123456` 并返回 token |
 | GET | `/api/auth/me` | 携带 Bearer token 获取当前演示用户 |
-| GET | `/api/orders` | 订单列表（来自 PostgreSQL） |
-| GET | `/api/orders/{order_id}` | 订单详情 |
+| GET | `/api/orders` | 订单列表（来自 PostgreSQL，需要 Bearer token） |
+| GET | `/api/orders/{order_id}` | 订单详情（需要 Bearer token） |
 | GET | `/api/db/tables` | 表列表和行数（需要 Bearer token） |
 | GET | `/api/db/tables/{table}/structure` | 表结构（需要 Bearer token） |
 | GET | `/api/db/tables/{table}/rows` | 行数据，支持分页、排序、筛选（需要 Bearer token） |
@@ -224,7 +226,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、数据库接口鉴权、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 
@@ -244,7 +246,7 @@ pnpm build
 
 ## 下一步
 
-主流程、进阶 API、演示登录鉴权和 E2E 冒烟脚本均已接入；后续可把订单接口也纳入鉴权、接入真实用户体系和权限系统，或继续做部署验证。
+主流程、进阶 API、演示登录鉴权、订单/数据库接口鉴权和 E2E 冒烟脚本均已接入；后续可接入真实用户体系和权限系统，或继续做部署验证。
 
 ## 知识库
 

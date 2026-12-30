@@ -25,6 +25,7 @@ export type AppState = {
 
 const THEME_COOKIE_KEY = 'qiankun-theme';
 const AUTH_STORAGE_KEY = 'qiankun-auth';
+const TOKEN_COOKIE_KEY = 'qiankun-auth-token';
 
 type AuthSession = {
   token: string;
@@ -85,9 +86,23 @@ function storeSession(session: AuthSession | null) {
   } catch {
     // 浏览器禁用本地存储时只保留内存会话。
   }
+  storeTokenCookie(session?.token ?? null);
+}
+
+function storeTokenCookie(token: string | null) {
+  try {
+    if (token) {
+      document.cookie = `${TOKEN_COOKIE_KEY}=${encodeURIComponent(token)}; path=/; SameSite=Lax; max-age=86400`;
+    } else {
+      document.cookie = `${TOKEN_COOKIE_KEY}=; path=/; SameSite=Lax; max-age=0`;
+    }
+  } catch {
+    // 浏览器禁用 cookie 时独立子应用拿不到 token。
+  }
 }
 
 const initialSession = readSession();
+storeTokenCookie(initialSession?.token ?? null);
 
 // 主应用 store 是唯一数据源：bridge 只读取当前值，子应用不保留副本。
 const initialState: AppState = {

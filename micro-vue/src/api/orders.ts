@@ -1,3 +1,5 @@
+import { getAuthToken } from '../bridge';
+
 export type OrderStatus = '待发货' | '已完成' | '已取消';
 
 export type Order = {
@@ -25,10 +27,15 @@ const API_BASE = (
 
 async function request<T>(path: string): Promise<T> {
   let response: Response;
+  const headers = new Headers({ Accept: 'application/json' });
+  const token = getAuthToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
 
   try {
     response = await fetch(`${API_BASE}${path}`, {
-      headers: { Accept: 'application/json' },
+      headers,
     });
   } catch {
     throw new ApiError(
