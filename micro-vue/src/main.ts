@@ -13,6 +13,10 @@ import {
 
 let app: VueApp<Element> | undefined;
 
+function recordLifecycle(phase: 'bootstrap' | 'mount' | 'unmount') {
+  window.__QK_LIFECYCLE__?.push({ app: 'micro-vue', phase, at: Date.now() });
+}
+
 function render(scope: ParentNode) {
   // qiankun 每次重新挂载都会换一个容器 head，Emotion 的样式容器要跟着指过去，
   // 否则重新挂载后才首次挂载的组件样式会写进已经被移除的旧 head。
@@ -29,12 +33,14 @@ function render(scope: ParentNode) {
 }
 
 export async function bootstrap() {
+  recordLifecycle('bootstrap');
   console.info('[micro-vue] bootstrap');
 }
 
 export async function mount(
   props: HostProps & { container?: HTMLElement },
 ) {
+  recordLifecycle('mount');
   console.info('[micro-vue] mount');
   applyHostProps(props);
   if (!props.container) {
@@ -50,6 +56,7 @@ export async function update(props: HostProps) {
 }
 
 export async function unmount() {
+  recordLifecycle('unmount');
   console.info('[micro-vue] unmount');
   app?.unmount();
   app = undefined;

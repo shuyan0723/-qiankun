@@ -1,6 +1,6 @@
 # qiankun 微前端项目：React 主应用 + Vue 3 子应用
 
-当前进度：**用户体系与权限（登录、角色、用户管理、token 刷新）+ React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览、Nginx 部署验证 + E2E 冒烟脚本**。
+当前进度：**用户体系与权限（登录、角色、用户管理、token 刷新）+ React 路由壳 + 两个 Vue 子应用（订单 / 客户）+ FastAPI/PostgreSQL + bridge 通信 + 数据库浏览器 + 生产构建预览、Nginx 部署验证 + E2E 冒烟脚本 + qiankun 生命周期与实例缓存验证**。
 
 ## 当前功能
 
@@ -27,6 +27,7 @@
 17. access token 有效期 1 小时，refresh token 有效期 7 天；主应用的数据库/用户接口遇到 401 会自动用 refresh token 换新 token 后重试，刷新失败则退出登录。
 18. 管理员可以修改用户姓名、禁用/启用和删除用户，且不允许移除最后一个启用的管理员；登录、登录失败和用户管理操作会写入 `audit_logs` 表，并在用户管理页展示最近日志。
 19. 两个子应用的 qiankun 配置已统一：`sandbox.styleIsolation: false`、通过 `sandbox.globals` 注入 `__QIANKUN_LAB__`、`loadTimeout: 15_000`、自定义 `fetch`；客户子应用通过 `registerMicroApps` 生命周期钩子记录加载/挂载/卸载，`start` 使用 `urlRerouteOnly: true`。
+20. 主应用通过 `sandbox.globals` 向两个子应用注入共享的 `window.__QK_LIFECYCLE__` 记录；子应用在 `bootstrap` / `mount` / `unmount` 中写入，客户子应用的 `registerMicroApps` 钩子也会记录 `beforeLoad` / `afterMount` 等阶段。E2E 断言首次挂载只 `bootstrap` 一次、切换页面会 `unmount`、再次挂载复用缓存实例（`mount` 次数增加但 `bootstrap` 不增加），退出登录 `unloadApplication` 清理缓存后重新登录会再次 `bootstrap`。
 
 > 数据库浏览器支持写操作和任意 SQL，仅用于本地开发，不要暴露到公网；它的后端接口已要求演示登录 token，但不是生产级权限系统。
 >
@@ -247,7 +248,7 @@ docker-compose.yml          PostgreSQL 开发数据库
 pnpm e2e
 ```
 
-脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、只读角色限制、用户管理页、refresh token 刷新、用户改名/禁用/删除及审计日志、最后管理员保护、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试和退出清理。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
+脚本会自动寻找本机 Chrome/Edge，用无头浏览器检查登录守卫、订单/数据库接口鉴权、只读角色限制、用户管理页、refresh token 刷新、用户改名/禁用/删除及审计日志、最后管理员保护、订单子应用、主题 `update`、bridge 通知、自定义 `fetch` 的 Authorization 头、`registerMicroApps` 自动激活的客户子应用、独立运行、主题/计数跨页同步、加载失败重试、退出清理，以及基于 `window.__QK_LIFECYCLE__` 的生命周期与实例缓存断言（bootstrap 只执行一次、切页 unmount、再次挂载跳过 bootstrap、退出清理后重新 bootstrap）。需要时可用 `CHROME_PATH`、`E2E_MAIN_URL`、`E2E_ORDERS_URL`、`E2E_CUSTOMERS_URL` 覆盖默认值。
 
 ## 生产部署
 
@@ -268,7 +269,7 @@ pnpm build
 
 ## 下一步
 
-补充 qiankun 生命周期与缓存行为的自动化验证：在 E2E 中记录并断言 `bootstrap` 只执行一次、切换页面会执行 `unmount`、再次挂载复用实例并跳过 `bootstrap`。
+把 `pnpm build` 和 `pnpm e2e` 接入 CI（GitHub Actions），并补一份可重复执行的生产部署脚本。
 
 ## 知识库
 

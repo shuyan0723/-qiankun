@@ -204,6 +204,15 @@ async function main() {
       );
     };
 
+    const readLifecycle = () => page.evaluate('window.__QK_LIFECYCLE__ ?? []');
+    const countPhase = (entries, app, phase) =>
+      entries.filter((entry) => entry.app === app && entry.phase === phase).length;
+    const waitPhase = (app, phase, count, timeout = 8000) =>
+      page.waitUntil(
+        `(window.__QK_LIFECYCLE__ ?? []).filter((entry) => entry.app === ${JSON.stringify(app)} && entry.phase === ${JSON.stringify(phase)}).length >= ${count}`,
+        timeout,
+      );
+
     // 1. 路由守卫 + 模拟登录
     await page.send('Page.navigate', { url: `${mainUrl}/orders` });
     await page.waitFor('[data-testid="login-page"]');
@@ -240,6 +249,13 @@ async function main() {
       ),
       '订单子应用请求通过自定义 fetch 带 Authorization',
     );
+    let lifecycle = await readLifecycle();
+    assert(
+      countPhase(lifecycle, 'micro-vue', 'bootstrap') === 1 &&
+        countPhase(lifecycle, 'micro-vue', 'mount') === 1 &&
+        countPhase(lifecycle, 'micro-vue', 'unmount') === 0,
+      '订单子应用首次挂载只执行一次 bootstrap 和 mount',
+    );
 
     // 后端登录 token 可以访问受保护的数据库接口
     await page.evaluate(
@@ -249,6 +265,10 @@ async function main() {
     assert(
       await page.waitFor('[data-testid="db-table-orders"]', 15000),
       '数据库接口携带 token 可以加载表列表',
+    );
+    assert(
+      await waitPhase('micro-vue', 'unmount', 1),
+      '离开订单页后订单子应用执行 unmount',
     );
     const refreshStatus = await page.evaluate(`(async () => {
       const session = JSON.parse(localStorage.getItem('qiankun-auth') || 'null');
@@ -328,6 +348,13 @@ async function main() {
     );
     await page.waitFor('[data-testid="vue-app"]');
     await page.waitFor('[data-testid="order-link-ORD-1001"]');
+    lifecycle = await readLifecycle();
+    assert(
+      countPhase(lifecycle, 'micro-vue', 'bootstrap') === 1 &&
+        countPhase(lifecycle, 'micro-vue', 'mount') === 2 &&
+        countPhase(lifecycle, 'micro-vue', 'unmount') === 1,
+      '订单子应用再次挂载复用缓存实例：mount 两次、bootstrap 仍为一次',
+    );
 
     // 2. 主应用主题 update + 子应用计数器保留
     await page.evaluate(`document.querySelector('[data-testid="vue-inc"]').click()`);
@@ -380,6 +407,12 @@ async function main() {
     await page.waitFor('[data-testid="vue-app"]');
     await page.waitFor('[data-testid="order-link-ORD-1001"]');
     assert(true, '订单子应用恢复后点重试能重新加载');
+    lifecycle = await readLifecycle();
+    assert(
+      countPhase(lifecycle, 'micro-vue', 'bootstrap') === 1 &&
+        countPhase(lifecycle, 'micro-vue', 'mount') === 1,
+      '订单子应用首次加载失败后重试成功，只完成一次 bootstrap',
+    );
     await sleep(500);
     errors.length = 0;
 
@@ -390,6 +423,25 @@ async function main() {
     assert(
       await page.evaluate(`!document.querySelector('[data-testid="vue-app"]')`),
       '切到客户管理后订单子应用已卸载',
+    );
+    assert(
+      await waitPhase('micro-vue', 'unmount', 1),
+      '切到客户管理后订单子应用执行 unmount',
+    );
+    assert(
+      await waitPhase('micro-customers', 'afterMount', 1),
+      '客户子应用首次激活触发 afterMount 钩子',
+    );
+    lifecycle = await readLifecycle();
+    assert(
+      countPhase(lifecycle, 'micro-customers', 'bootstrap') === 1 &&
+        countPhase(lifecycle, 'micro-customers', 'mount') === 1 &&
+        countPhase(lifecycle, 'micro-customers', 'beforeLoad') === 1,
+      '客户子应用首次激活只执行一次 bootstrap，beforeLoad 钩子只触发一次',
+    );
+    assert(
+      countPhase(lifecycle, 'micro-vue', 'unmount') === 1,
+      '订单子应用在客户页保持已卸载状态',
     );
     assert(
       (await page.text('[data-testid="customers-user"]')).includes('王小明'),
@@ -416,6 +468,36 @@ async function main() {
       `[...document.querySelectorAll('[data-testid="notice"]')].some((el) => el.textContent.includes('客户子应用：客户数据已刷新'))`,
     );
     assert(true, '客户子应用通过 bridge 通知主应用');
+
+    // 6b. 两个子应用来回切换：unmount 后再次挂载复用缓存实例，不重复 bootstrap
+    await page.evaluate(`document.querySelector('[data-testid="nav-orders"]').click()`);
+    await page.waitFor('[data-testid="vue-app"]');
+    await page.waitFor('[data-testid="order-link-ORD-1001"]');
+    assert(
+      await waitPhase('micro-customers', 'unmount', 1),
+      '切回订单页后客户子应用执行 unmount',
+    );
+    lifecycle = await readLifecycle();
+    assert(
+      countPhase(lifecycle, 'micro-vue', 'bootstrap') === 1 &&
+        countPhase(lifecycle, 'micro-vue', 'mount') === 2,
+      '订单子应用第二次挂载复用缓存实例，跳过 bootstrap',
+    );
+    await page.evaluate(`document.querySelector('[data-testid="nav-customers"]').click()`);
+    await page.waitFor('[data-testid="customers-app"]');
+    await page.waitFor('[data-testid="customer-list"]');
+    assert(
+      await waitPhase('micro-customers', 'afterMount', 2),
+      '客户子应用再次激活触发第二次 afterMount 钩子',
+    );
+    lifecycle = await readLifecycle();
+    assert(
+      countPhase(lifecycle, 'micro-customers', 'bootstrap') === 1 &&
+        countPhase(lifecycle, 'micro-customers', 'mount') === 2 &&
+        countPhase(lifecycle, 'micro-customers', 'beforeLoad') === 1 &&
+        countPhase(lifecycle, 'micro-customers', 'afterMount') === 2,
+      '客户子应用再次激活：mount 两次、bootstrap 仍为一次',
+    );
 
     // 7. 客户子应用加载失败 -> 重试
     await page.send('Network.setBlockedURLs', { urls: ['*localhost:7102*'] });
@@ -458,6 +540,11 @@ async function main() {
     await page.waitFor('[data-testid="customers-app"]');
     await page.waitFor('[data-testid="customer-list"]');
     assert(true, '退出后重新登录客户子应用可以重新加载');
+    lifecycle = await readLifecycle();
+    assert(
+      countPhase(lifecycle, 'micro-customers', 'bootstrap') === 2,
+      '退出登录清理缓存后重新登录，客户子应用重新执行 bootstrap',
+    );
 
     // 11. 只读角色：后端拒绝写操作 SQL，数据库界面隐藏写入口
     await page.evaluate(`document.querySelector('[data-testid="logout"]').click()`);

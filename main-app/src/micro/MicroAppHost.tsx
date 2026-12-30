@@ -3,6 +3,7 @@ import { loadMicroApp } from 'qiankun';
 import { createBridge } from './bridge';
 import { authFetch } from './authFetch';
 import { microApps, type MicroAppKey } from './appRegistry';
+import { lifecycleLog } from './lifecycle';
 import {
   errorActions,
   errorNotice,
@@ -59,7 +60,10 @@ function MicroAppHost({ appKey }: { appKey: MicroAppKey }) {
       {
         sandbox: {
           styleIsolation: false,
-          globals: { __QIANKUN_LAB__: 'qiankun-lab' },
+          globals: {
+            __QIANKUN_LAB__: 'qiankun-lab',
+            __QK_LIFECYCLE__: lifecycleLog,
+          },
         },
         loadTimeout: 15_000,
         fetch: authFetch,

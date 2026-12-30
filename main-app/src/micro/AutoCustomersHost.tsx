@@ -9,6 +9,7 @@ import {
 import { createBridge } from './bridge';
 import { authFetch } from './authFetch';
 import { microApps } from './appRegistry';
+import { lifecycleLog, type LifecycleEntry } from './lifecycle';
 import {
   errorActions,
   errorNotice,
@@ -41,7 +42,10 @@ registerMicroApps([
       loadTimeout: 15_000,
       sandbox: {
         styleIsolation: false,
-        globals: { __QIANKUN_LAB__: 'qiankun-lab' },
+        globals: {
+          __QIANKUN_LAB__: 'qiankun-lab',
+          __QK_LIFECYCLE__: lifecycleLog,
+        },
       },
     },
     props: {
@@ -53,12 +57,17 @@ registerMicroApps([
   },
 ],
 {
-  beforeLoad: [async () => console.info('[qiankun] 客户子应用 beforeLoad')],
-  beforeMount: [async () => console.info('[qiankun] 客户子应用 beforeMount')],
-  afterMount: [async () => console.info('[qiankun] 客户子应用 afterMount')],
-  beforeUnmount: [async () => console.info('[qiankun] 客户子应用 beforeUnmount')],
-  afterUnmount: [async () => console.info('[qiankun] 客户子应用 afterUnmount')],
+  beforeLoad: [async () => recordHook('beforeLoad')],
+  beforeMount: [async () => recordHook('beforeMount')],
+  afterMount: [async () => recordHook('afterMount')],
+  beforeUnmount: [async () => recordHook('beforeUnmount')],
+  afterUnmount: [async () => recordHook('afterUnmount')],
 });
+
+function recordHook(phase: LifecycleEntry['phase']) {
+  console.info(`[qiankun] 客户子应用 ${phase}`);
+  lifecycleLog.push({ app: microApps.customers.name, phase, at: Date.now() });
+}
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);

@@ -13,6 +13,10 @@ import {
 
 let app: VueApp<Element> | undefined;
 
+function recordLifecycle(phase: 'bootstrap' | 'mount' | 'unmount') {
+  window.__QK_LIFECYCLE__?.push({ app: 'micro-customers', phase, at: Date.now() });
+}
+
 function render(scope: ParentNode) {
   // qiankun 重新挂载会换容器 head，Emotion 容器要同步过去。
   sheet.container = document.head;
@@ -28,12 +32,14 @@ function render(scope: ParentNode) {
 }
 
 export async function bootstrap() {
+  recordLifecycle('bootstrap');
   console.info('[micro-customers] bootstrap');
 }
 
 export async function mount(
   props: HostProps & { container?: HTMLElement },
 ) {
+  recordLifecycle('mount');
   console.info('[micro-customers] mount');
   applyHostProps(props);
   if (!props.container) {
@@ -49,6 +55,7 @@ export async function update(props: HostProps) {
 }
 
 export async function unmount() {
+  recordLifecycle('unmount');
   console.info('[micro-customers] unmount');
   app?.unmount();
   app = undefined;
