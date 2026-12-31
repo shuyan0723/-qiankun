@@ -80,6 +80,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await send();
     if (response.status === 401) {
+      // access token 过期时自动刷新一次，再重发原请求；
+      // refreshAuth 失败会清空会话，路由守卫随后跳回登录页。
       const token = await refreshAuth();
       if (!token) {
         throw new ApiError('登录已过期，请重新登录', 401);

@@ -24,6 +24,8 @@ class AuthUser(BaseModel):
 
 
 def _create_token(username: str, token_type: str, ttl_seconds: int) -> str:
+    # 无状态 token：payload 只存用户名、过期时间和类型，用 HMAC-SHA256 签名；
+    # access 与 refresh 用 typ 区分，受保护接口不会接受 refresh token。
     payload = json.dumps(
         {
             "sub": username,
@@ -112,6 +114,7 @@ def require_auth(authorization: str | None = Header(default=None)) -> AuthUser:
     if username is None:
         raise HTTPException(status_code=401, detail="登录已失效，请重新登录")
 
+    # 即使签名有效也重新查一次数据库，这样禁用/删除用户后旧 token 立即失效。
     row = _find_user(username)
     if row is None:
         raise HTTPException(status_code=401, detail="用户不存在，请重新登录")

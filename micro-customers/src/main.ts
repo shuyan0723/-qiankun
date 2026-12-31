@@ -14,6 +14,8 @@ import {
 let app: VueApp<Element> | undefined;
 
 function recordLifecycle(phase: 'bootstrap' | 'mount' | 'unmount') {
+  // 与订单子应用共用主应用注入的生命周期日志，供 E2E 验证注册式应用的
+  // bootstrap/mount/unmount 顺序。
   window.__QK_LIFECYCLE__?.push({ app: 'micro-customers', phase, at: Date.now() });
 }
 

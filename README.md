@@ -160,6 +160,16 @@ pnpm dev
 - React 开发环境不使用 StrictMode，避免 effect 双执行导致子应用重复加载；
 - qiankun 3 已移除 `initGlobalState` 等 2.x 全局状态 API，本项目使用 bridge 通信。
 
+## 关键实现说明
+
+- **JS 沙箱**：两个子应用都保留 qiankun 默认沙箱，只通过 `sandbox.globals` 注入只读配置和生命周期数组；不要把主应用 React store 塞进全局变量，子应用只拿 `bridge`。
+- **Emotion 样式容器**：qiankun 每次重新挂载都会创建新的容器 `<head>`；子应用在 `render` 里把 `sheet.container` 指到当前 `document.head`，否则重新挂载后首次出现的组件样式会写进已被移除的旧 head。
+- **两种加载方式的主题同步**：`loadMicroApp` 加载的订单子应用通过 `instance.update` 和导出的 `update` 更新；`registerMicroApps` 激活的客户子应用没有实例句柄，所以通过 `bridge.onThemeChange` 订阅，卸载时注销订阅。
+- **跨端口共享**：`localhost` 不同端口的 `localStorage` 不共享，主题、计数和订单接口 token 使用 cookie 共享；token cookie 让独立打开的 7101 也能请求受保护接口。
+- **401 刷新**：接口层遇到 401 调用 `refreshAuth`，并发请求共享同一个刷新 Promise，成功后重发原请求一次；刷新失败清空会话并回到登录页。
+- **退出清理**：手动加载的订单子应用用 `unloadMicroApp`，注册式客户子应用用 `unloadApplication`；先卸载子应用再清理会话，避免子应用仍挂载时主应用已跳转。
+- **开发模式注意**：Vue devtools 在开发模式会注册 3 秒探测定时器，沙箱撤销后写 `window` 会报 `proxy has been revoked`；两个子应用的 `index.html` 提前提供轻量 hook 避免这个开发期噪音。
+
 ## 目录
 
 ```text
@@ -269,7 +279,7 @@ pnpm build
 
 ## 下一步
 
-把 `pnpm build` 和 `pnpm e2e` 接入 CI（GitHub Actions），并补一份可重复执行的生产部署脚本。
+验证 qiankun 预加载（prefetch）与资源请求复用：记录子应用入口和 ESM 模块的请求次数，确认自动预加载、缓存命中和重复切换时的请求去重行为。
 
 ## 知识库
 

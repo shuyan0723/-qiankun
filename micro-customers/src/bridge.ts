@@ -60,6 +60,8 @@ export function applyHostProps(props: HostProps) {
   stopThemeSubscription?.();
   stopThemeSubscription = undefined;
   if (bridge?.onThemeChange) {
+    // 客户子应用由 registerMicroApps 激活，主应用拿不到 loadMicroApp 的
+    // instance.update，所以主题变化通过 bridge 订阅回调同步到 Vue 状态。
     stopThemeSubscription = bridge.onThemeChange((theme) => {
       hostState.theme = theme;
     });

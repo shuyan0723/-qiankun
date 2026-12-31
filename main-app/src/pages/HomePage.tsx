@@ -131,7 +131,7 @@ function HomePage() {
           <strong>当前进度：</strong>用户体系与审计日志、qiankun 沙箱 globals、生命周期与实例缓存验证、两个 Vue 子应用、bridge 通信、加载失败兜底、Nginx 部署验证和 E2E 冒烟脚本已接入
         </p>
         <p>
-          <strong>下一步：</strong>把构建与 E2E 接入 CI，并补生产部署脚本
+          <strong>下一步：</strong>验证 qiankun 预加载和资源请求复用
         </p>
       </div>
     </section>

@@ -304,6 +304,9 @@ function Shell() {
 
   async function handleLogout() {
     try {
+      // 两种加载方式清理缓存的方法不同：loadMicroApp 用 unloadMicroApp，
+      // registerMicroApps 注册的应用用 unloadApplication。先卸载再清会话，
+      // 防止子应用仍挂载时主应用已经跳到登录页。
       await Promise.all(
         [
           unloadMicroApp(microApps.orders.name),

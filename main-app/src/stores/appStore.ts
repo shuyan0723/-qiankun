@@ -98,6 +98,8 @@ function storeSession(session: AuthSession | null) {
 
 function storeTokenCookie(token: string | null) {
   try {
+    // localStorage 按源（含端口）隔离，而 7099 内嵌页和 7101 独立页需要共享
+    // 登录 token，所以额外写一份 cookie（cookie 不区分端口）。
     if (token) {
       document.cookie = `${TOKEN_COOKIE_KEY}=${encodeURIComponent(token)}; path=/; SameSite=Lax; max-age=86400`;
     } else {
@@ -190,6 +192,8 @@ export function logout() {
 let refreshPromise: Promise<string | null> | null = null;
 
 export function refreshAuth(): Promise<string | null> {
+  // 多个接口同时收到 401 时只允许一个刷新请求，其余调用复用同一个 Promise，
+  // 避免 refresh token 被并发消费或重复 setState。
   if (!refreshPromise) {
     refreshPromise = performRefresh().finally(() => {
       refreshPromise = null;

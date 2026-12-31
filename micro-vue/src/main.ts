@@ -14,6 +14,8 @@ import {
 let app: VueApp<Element> | undefined;
 
 function recordLifecycle(phase: 'bootstrap' | 'mount' | 'unmount') {
+  // 数组由主应用通过 sandbox.globals 注入，E2E 用它断言实例缓存命中时
+  // bootstrap 不会重复执行。
   window.__QK_LIFECYCLE__?.push({ app: 'micro-vue', phase, at: Date.now() });
 }
 

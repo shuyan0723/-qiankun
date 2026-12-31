@@ -47,6 +47,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await send();
     if (response.status === 401) {
+      // 与数据库接口共用同一套 401 -> refresh -> retry 流程。
       const token = await refreshAuth();
       if (!token) {
         throw new Error('登录已过期，请重新登录');

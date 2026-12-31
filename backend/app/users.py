@@ -78,6 +78,8 @@ def _ensure_admin_remains(
     next_active: bool | None = None,
     deleting: bool = False,
 ) -> None:
+    # 角色变更、禁用或删除前统一检查：如果目标是当前唯一一个启用的管理员，
+    # 直接拒绝，避免系统里没有任何管理员可继续管理用户。
     if current["role"] != "admin" or not current["active"]:
         return
     if deleting:

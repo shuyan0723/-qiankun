@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
 
+// 运行前需要 pnpm dev 启动 7099/7101/7102/8000 和 PostgreSQL；脚本用临时
+// Chrome profile，避免污染日常浏览器。脚本会创建/删除临时用户并把 reader
+// 密码重置为 123456，所有操作结束后恢复测试数据。
 const mainUrl = (process.env.E2E_MAIN_URL ?? 'http://localhost:7099').replace(/\/$/, '');
 const ordersUrl = (process.env.E2E_ORDERS_URL ?? 'http://localhost:7101').replace(/\/$/, '');
 const customersUrl = (process.env.E2E_CUSTOMERS_URL ?? 'http://localhost:7102').replace(/\/$/, '');

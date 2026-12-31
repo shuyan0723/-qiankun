@@ -46,6 +46,8 @@ function MicroAppHost({ appKey }: { appKey: MicroAppKey }) {
 
     let cancelled = false;
 
+    // 这里只依赖 app/attempt/bridge：location、theme、user 的变化不能让 effect
+    // 重跑，否则每次路由或主题变化都会把子应用重新挂载一遍。
     const instance = loadMicroApp(
       {
         name: app.name,
@@ -89,13 +91,17 @@ function MicroAppHost({ appKey }: { appKey: MicroAppKey }) {
     return () => {
       cancelled = true;
       instanceRef.current = null;
+      // 路由离开时只 unmount，qiankun 会保留已卸载实例的缓存供下次复用；
+      // 退出登录需要连缓存一起销毁时走 App.tsx 的 unloadMicroApp。
       void instance.unmount().catch((error: unknown) => {
         console.warn('[main-app] Vue 子应用卸载失败:', error);
       });
     };
   }, [app.entry, app.name, attempt, bridge]);
 
-  // 主题、用户变化时通过 update 推给子应用，不重新挂载。
+  // 主题、用户变化时通过 instance.update 推给子应用；子应用导出 update 后
+  // 只更新界面状态，不会重新创建 Vue 实例。status 变为 mounted 后也补一次，
+  // 保证加载期间发生的主题/用户变化不会丢。
   useEffect(() => {
     if (status !== 'mounted') {
       return;

@@ -25,6 +25,8 @@ class AuditLog(BaseModel):
 def log_audit(
     actor: str, action: str, target: str = "", detail: object = None
 ) -> None:
+    # detail 允许传对象，落库前转成 JSON 字符串；日志只追加不修改，
+    # 方便 E2E 或管理页按 id 倒序查看最近操作。
     with get_connection() as conn:
         conn.execute(
             """
